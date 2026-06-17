@@ -19,6 +19,8 @@ import {
   Trash2,
   MessageSquare,
   Briefcase,
+  AlertTriangle,
+  CalendarDays,
 } from 'lucide-react';
 import { caseApi, uploadApi } from '@/lib/api';
 import { useAuthStore } from '@/store/useAuthStore';
@@ -32,11 +34,41 @@ import type {
   PaymentRecord,
   CaseFile,
   PaymentStatus,
+  FeePhase,
 } from '../../shared/types';
 import { cn } from '@/lib/utils';
 import StatusBadge from '@/components/StatusBadge';
 
 type TabType = 'timeline' | 'materials' | 'payments';
+
+type NodeUrgency = 'expired' | 'urgent' | 'normal' | 'completed';
+
+function getNodeUrgency(node: CaseNode): NodeUrgency {
+  if (node.completed) {
+    return 'completed';
+  }
+  if (!node.date) {
+    return 'normal';
+  }
+
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+
+  const nodeDate = new Date(node.date);
+  nodeDate.setHours(0, 0, 0, 0);
+
+  const sevenDaysLater = new Date(today);
+  sevenDaysLater.setDate(sevenDaysLater.getDate() + 7);
+  sevenDaysLater.setHours(23, 59, 59, 999);
+
+  if (nodeDate.getTime() < today.getTime()) {
+    return 'expired';
+  }
+  if (nodeDate.getTime() >= today.getTime() && nodeDate.getTime() <= sevenDaysLater.getTime()) {
+    return 'urgent';
+  }
+  return 'normal';
+}
 
 function formatDate(dateStr: string) {
   const date = new Date(dateStr);
@@ -46,6 +78,11 @@ function formatDate(dateStr: string) {
 function formatDateTime(dateStr: string) {
   const date = new Date(dateStr);
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')} ${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
+}
+
+function getTodayDateStr() {
+  const today = new Date();
+  return `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
 }
 
 export default function CaseDetail() {
@@ -69,6 +106,14 @@ export default function CaseDetail() {
   const [paymentAmount, setPaymentAmount] = useState('');
   const [paymentDate, setPaymentDate] = useState('');
   const [paymentRemark, setPaymentRemark] = useState('');
+  const [paymentPhaseId, setPaymentPhaseId] = useState<string>('');
+
+  const [showPhaseForm, setShowPhaseForm] = useState(false);
+  const [editingPhase, setEditingPhase] = useState<FeePhase | null>(null);
+  const [phaseName, setPhaseName] = useState('');
+  const [phaseAmount, setPhaseAmount] = useState('');
+  const [phaseDeadline, setPhaseDeadline] = useState('');
+  const [phaseRemark, setPhaseRemark] = useState('');
 
   const [editingFee, setEditingFee] = useState(false);
   const [totalFee, setTotalFee] = useState('');
@@ -167,7 +212,16 @@ export default function CaseDetail() {
     setPaymentAmount('');
     setPaymentDate('');
     setPaymentRemark('');
+    setPaymentPhaseId('');
     setShowPaymentForm(false);
+  };
+
+  const handleOpenPaymentForm = (phaseId?: string) => {
+    setPaymentAmount('');
+    setPaymentDate(getTodayDateStr());
+    setPaymentRemark('');
+    setPaymentPhaseId(phaseId || '');
+    setShowPaymentForm(true);
   };
 
   const handleSubmitPayment = async (e: React.FormEvent) => {
@@ -179,10 +233,74 @@ export default function CaseDetail() {
         amount: Number(paymentAmount),
         paidAt: paymentDate || undefined,
         remark: paymentRemark || undefined,
+        phaseId: paymentPhaseId || undefined,
       });
       setCaseData(data);
       resetPaymentForm();
       showToast('success', '收款记录已添加');
+    } catch (error: any) {
+      showToast('error', error.message || '操作失败');
+    }
+  };
+
+  const resetPhaseForm = () => {
+    setPhaseName('');
+    setPhaseAmount('');
+    setPhaseDeadline('');
+    setPhaseRemark('');
+    setEditingPhase(null);
+    setShowPhaseForm(false);
+  };
+
+  const handleOpenPhaseForm = (phase?: FeePhase) => {
+    if (phase) {
+      setEditingPhase(phase);
+      setPhaseName(phase.name);
+      setPhaseAmount(String(phase.amount));
+      setPhaseDeadline(phase.deadline || '');
+      setPhaseRemark(phase.remark || '');
+    } else {
+      resetPhaseForm();
+    }
+    setShowPhaseForm(true);
+  };
+
+  const handleSubmitPhase = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!id || !phaseName.trim() || !phaseAmount) return;
+
+    try {
+      let data: LegalCase;
+      if (editingPhase) {
+        data = await caseApi.updatePhase(id, editingPhase.id, {
+          name: phaseName,
+          amount: Number(phaseAmount),
+          deadline: phaseDeadline || undefined,
+          remark: phaseRemark || undefined,
+        });
+      } else {
+        data = await caseApi.addPhase(id, {
+          name: phaseName,
+          amount: Number(phaseAmount),
+          deadline: phaseDeadline || undefined,
+          remark: phaseRemark || undefined,
+        });
+      }
+      setCaseData(data);
+      resetPhaseForm();
+      showToast('success', editingPhase ? '阶段已更新' : '阶段已添加');
+    } catch (error: any) {
+      showToast('error', error.message || '操作失败');
+    }
+  };
+
+  const handleDeletePhase = async (phaseId: string) => {
+    if (!id) return;
+    if (!confirm('确定要删除此收费阶段吗？')) return;
+    try {
+      const data = await caseApi.deletePhase(id, phaseId);
+      setCaseData(data);
+      showToast('success', '阶段已删除');
     } catch (error: any) {
       showToast('error', error.message || '操作失败');
     }
@@ -270,6 +388,10 @@ export default function CaseDetail() {
     }
   };
 
+  const getPhaseById = (phaseId: string) => {
+    return caseData?.feePhases.find((p) => p.id === phaseId);
+  };
+
   if (loading) {
     return (
       <div className="min-h-screen bg-gray-50 flex items-center justify-center">
@@ -303,6 +425,7 @@ export default function CaseDetail() {
       description: n.description,
       completed: n.completed,
       raw: n,
+      urgency: getNodeUrgency(n),
     })),
     ...caseData.consultationRecords.map((r) => ({
       id: r.id,
@@ -312,6 +435,7 @@ export default function CaseDetail() {
       description: r.content,
       completed: true,
       raw: r,
+      urgency: 'completed' as NodeUrgency,
     })),
   ].sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
 
@@ -505,76 +629,148 @@ export default function CaseDetail() {
                   <div className="relative">
                     <div className="absolute left-3.5 top-2 bottom-2 w-0.5 bg-gray-200" />
                     <div className="space-y-6">
-                      {timelineItems.map((item) => (
-                        <div key={item.id} className="relative flex gap-4">
-                          <div className="relative z-10">
-                            {item.type === 'node' ? (
-                              <button
-                                onClick={() =>
-                                  isLawyer &&
-                                  item.type === 'node' &&
-                                  handleToggleNodeComplete(
-                                    item.raw.id,
-                                    item.completed
-                                  )
-                                }
-                                className={cn(
-                                  'w-7 h-7 rounded-full flex items-center justify-center border-2 transition-all',
-                                  item.completed
-                                    ? 'bg-green-500 border-green-500 text-white'
-                                    : 'bg-white border-gray-300 hover:border-primary-400',
-                                  isLawyer && 'cursor-pointer'
-                                )}
-                              >
-                                {item.completed ? (
-                                  <Check className="w-4 h-4" />
-                                ) : (
-                                  <Circle className="w-3 h-3 text-gray-300" />
-                                )}
-                              </button>
-                            ) : (
-                              <div className="w-7 h-7 rounded-full bg-blue-500 flex items-center justify-center border-2 border-blue-500 text-white">
-                                <MessageSquare className="w-3.5 h-3.5" />
-                              </div>
-                            )}
-                          </div>
-                          <div className="flex-1 pb-2">
-                            <div className="flex flex-wrap items-center gap-3 mb-1">
-                              <span
-                                className={cn(
-                                  'font-medium',
-                                  item.completed ? 'text-gray-900' : 'text-gray-500'
-                                )}
-                              >
-                                {item.title}
-                              </span>
-                              <span className="text-xs text-gray-400">
-                                {formatDate(item.date)}
-                              </span>
-                              {item.type === 'node' && isLawyer && (
+                      {timelineItems.map((item) => {
+                        const urgency = item.urgency;
+                        const isExpired = urgency === 'expired';
+                        const isUrgent = urgency === 'urgent';
+
+                        const getNodeButtonClass = () => {
+                          if (item.completed) {
+                            return 'bg-green-500 border-green-500 text-white';
+                          }
+                          if (isExpired) {
+                            return 'bg-white border-red-500 hover:border-red-600';
+                          }
+                          if (isUrgent) {
+                            return 'bg-white border-amber-500 hover:border-amber-600';
+                          }
+                          return 'bg-white border-gray-300 hover:border-primary-400';
+                        };
+
+                        const getNodeIcon = () => {
+                          if (item.completed) {
+                            return <Check className="w-4 h-4" />;
+                          }
+                          if (isExpired) {
+                            return <CalendarDays className="w-3.5 h-3.5 text-red-500" />;
+                          }
+                          if (isUrgent) {
+                            return <AlertTriangle className="w-3.5 h-3.5 text-amber-500" />;
+                          }
+                          return <Circle className="w-3 h-3 text-gray-300" />;
+                        };
+
+                        const getTitleClass = () => {
+                          if (item.completed) {
+                            return 'text-gray-900';
+                          }
+                          if (isExpired) {
+                            return 'text-red-700';
+                          }
+                          if (isUrgent) {
+                            return 'text-amber-700';
+                          }
+                          return 'text-gray-500';
+                        };
+
+                        const getDescriptionClass = () => {
+                          if (item.completed) {
+                            return 'text-gray-600';
+                          }
+                          if (isExpired) {
+                            return 'text-red-600';
+                          }
+                          if (isUrgent) {
+                            return 'text-amber-600';
+                          }
+                          return 'text-gray-400';
+                        };
+
+                        const getDateClass = () => {
+                          if (isExpired) {
+                            return 'text-red-500 font-medium';
+                          }
+                          if (isUrgent) {
+                            return 'text-amber-600 font-medium';
+                          }
+                          return 'text-gray-400';
+                        };
+
+                        return (
+                          <div key={item.id} className="relative flex gap-4">
+                            <div className="relative z-10">
+                              {item.type === 'node' ? (
                                 <button
                                   onClick={() =>
-                                    handleOpenNodeForm(item.raw as CaseNode)
+                                    isLawyer &&
+                                    item.type === 'node' &&
+                                    handleToggleNodeComplete(
+                                      item.raw.id,
+                                      item.completed
+                                    )
                                   }
-                                  className="p-1 hover:bg-gray-100 rounded transition-colors"
+                                  className={cn(
+                                    'w-7 h-7 rounded-full flex items-center justify-center border-2 transition-all',
+                                    getNodeButtonClass(),
+                                    isLawyer && 'cursor-pointer'
+                                  )}
                                 >
-                                  <Pencil className="w-3.5 h-3.5 text-gray-400" />
+                                  {getNodeIcon()}
                                 </button>
+                              ) : (
+                                <div className="w-7 h-7 rounded-full bg-blue-500 flex items-center justify-center border-2 border-blue-500 text-white">
+                                  <MessageSquare className="w-3.5 h-3.5" />
+                                </div>
                               )}
                             </div>
-                            {item.description && (
-                              <p
-                                className={cn(
-                                  'text-sm leading-relaxed',
-                                  item.completed ? 'text-gray-600' : 'text-gray-400'
+                            <div className="flex-1 pb-2">
+                              <div className="flex flex-wrap items-center gap-3 mb-1">
+                                <span
+                                  className={cn(
+                                    'font-medium',
+                                    getTitleClass()
+                                  )}
+                                >
+                                  {item.title}
+                                </span>
+                                <span className={cn('text-xs', getDateClass())}>
+                                  {formatDate(item.date)}
+                                </span>
+                                {item.type === 'node' && isExpired && !item.completed && (
+                                  <span className="text-xs px-2 py-0.5 bg-red-100 text-red-700 rounded-full font-medium">
+                                    已过期
+                                  </span>
                                 )}
-                              >
-                                {item.description}
-                              </p>
-                            )}
+                                {item.type === 'node' && isUrgent && !item.completed && (
+                                  <span className="text-xs px-2 py-0.5 bg-amber-100 text-amber-700 rounded-full font-medium">
+                                    临近
+                                  </span>
+                                )}
+                                {item.type === 'node' && isLawyer && (
+                                  <button
+                                    onClick={() =>
+                                      handleOpenNodeForm(item.raw as CaseNode)
+                                    }
+                                    className="p-1 hover:bg-gray-100 rounded transition-colors"
+                                  >
+                                    <Pencil className="w-3.5 h-3.5 text-gray-400" />
+                                  </button>
+                                )}
+                              </div>
+                              {item.description && (
+                                <p
+                                  className={cn(
+                                    'text-sm leading-relaxed',
+                                    getDescriptionClass()
+                                  )}
+                                >
+                                  {item.description}
+                                </p>
+                              )}
+                            </div>
                           </div>
-                        </div>
-                      ))}
+                        );
+                      })}
                     </div>
                   </div>
                 )}
@@ -752,6 +948,205 @@ export default function CaseDetail() {
                   )}
                 </div>
 
+                <div>
+                  <div className="flex items-center justify-between mb-4">
+                    <h3 className="font-semibold text-gray-900">
+                      收费阶段 ({caseData.feePhases.length})
+                    </h3>
+                    {isLawyer && !showPhaseForm && (
+                      <button
+                        onClick={() => handleOpenPhaseForm()}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm bg-primary-600 text-white hover:bg-primary-700 transition-colors"
+                      >
+                        <Plus className="w-4 h-4" />
+                        添加收费阶段
+                      </button>
+                    )}
+                  </div>
+
+                  {isLawyer && showPhaseForm && (
+                    <div className="bg-primary-50 rounded-xl p-5 border border-primary-100 mb-4">
+                      <div className="flex items-center justify-between mb-4">
+                        <h3 className="font-semibold text-gray-900">
+                          {editingPhase ? '编辑收费阶段' : '添加收费阶段'}
+                        </h3>
+                        <button
+                          onClick={resetPhaseForm}
+                          className="p-1 hover:bg-white rounded transition-colors"
+                        >
+                          <X className="w-5 h-5 text-gray-400" />
+                        </button>
+                      </div>
+                      <form onSubmit={handleSubmitPhase} className="space-y-4">
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                          <div>
+                            <label className="block text-sm font-medium text-gray-700 mb-1">
+                              阶段名称 *
+                            </label>
+                            <input
+                              type="text"
+                              value={phaseName}
+                              onChange={(e) => setPhaseName(e.target.value)}
+                              placeholder="如：首期律师费"
+                              className="input-field"
+                              required
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-sm font-medium text-gray-700 mb-1">
+                              金额 (元) *
+                            </label>
+                            <input
+                              type="number"
+                              value={phaseAmount}
+                              onChange={(e) => setPhaseAmount(e.target.value)}
+                              placeholder="输入金额"
+                              className="input-field"
+                              required
+                            />
+                          </div>
+                        </div>
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                          <div>
+                            <label className="block text-sm font-medium text-gray-700 mb-1">
+                              截止日期
+                            </label>
+                            <input
+                              type="date"
+                              value={phaseDeadline}
+                              onChange={(e) => setPhaseDeadline(e.target.value)}
+                              className="input-field"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-sm font-medium text-gray-700 mb-1">
+                              备注
+                            </label>
+                            <input
+                              type="text"
+                              value={phaseRemark}
+                              onChange={(e) => setPhaseRemark(e.target.value)}
+                              placeholder="选填"
+                              className="input-field"
+                            />
+                          </div>
+                        </div>
+                        <div className="flex gap-3">
+                          <button type="submit" className="btn-primary">
+                            {editingPhase ? '保存修改' : '添加阶段'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={resetPhaseForm}
+                            className="btn-secondary"
+                          >
+                            取消
+                          </button>
+                        </div>
+                      </form>
+                    </div>
+                  )}
+
+                  {caseData.feePhases.length === 0 ? (
+                    <div className="text-center py-8 bg-gray-50 rounded-xl border border-dashed border-gray-200">
+                      <DollarSign className="w-10 h-10 text-gray-300 mx-auto mb-2" />
+                      <p className="text-gray-500 text-sm">
+                        {isLawyer ? '暂无收费阶段，点击上方按钮添加' : '暂无收费阶段'}
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="space-y-3">
+                      {caseData.feePhases.map((phase) => {
+                        const phasePaid = caseData.paymentRecords
+                          .filter((r) => r.phaseId === phase.id)
+                          .reduce((s, r) => s + r.amount, 0);
+                        const phaseProgress = phase.amount > 0 ? Math.min((phasePaid / phase.amount) * 100, 100) : 0;
+                        return (
+                          <div
+                            key={phase.id}
+                            className="p-4 bg-white rounded-xl border border-gray-200 hover:border-gray-300 transition-colors"
+                          >
+                            <div className="flex flex-wrap items-start justify-between gap-3 mb-3">
+                              <div className="flex-1 min-w-0">
+                                <div className="flex flex-wrap items-center gap-2 mb-1">
+                                  <h4 className="font-semibold text-gray-900">{phase.name}</h4>
+                                  <StatusBadge type="phase" status={phase.status} />
+                                </div>
+                                <div className="flex flex-wrap items-center gap-4 text-sm text-gray-500">
+                                  <span className="font-semibold text-primary-700">
+                                    ¥{phase.amount.toLocaleString()}
+                                  </span>
+                                  {phase.deadline && (
+                                    <span className="flex items-center gap-1">
+                                      <Calendar className="w-3.5 h-3.5" />
+                                      {formatDate(phase.deadline)}
+                                    </span>
+                                  )}
+                                  {phase.status === 'paid' && phase.paidAt && (
+                                    <span className="flex items-center gap-1 text-green-600">
+                                      <CheckCircle className="w-3.5 h-3.5" />
+                                      支付于 {formatDate(phase.paidAt)}
+                                    </span>
+                                  )}
+                                </div>
+                                {phase.remark && (
+                                  <p className="text-sm text-gray-500 mt-2">{phase.remark}</p>
+                                )}
+                              </div>
+                              {isLawyer && (
+                                <div className="flex items-center gap-1 flex-shrink-0">
+                                  <button
+                                    onClick={() => handleOpenPhaseForm(phase)}
+                                    className="p-2 hover:bg-gray-100 rounded-lg transition-colors"
+                                    title="编辑"
+                                  >
+                                    <Pencil className="w-4 h-4 text-gray-400" />
+                                  </button>
+                                  <button
+                                    onClick={() => handleDeletePhase(phase.id)}
+                                    className="p-2 hover:bg-red-50 rounded-lg transition-colors"
+                                    title="删除"
+                                  >
+                                    <Trash2 className="w-4 h-4 text-gray-400 hover:text-red-500" />
+                                  </button>
+                                </div>
+                              )}
+                            </div>
+                            <div className="flex items-center justify-between text-xs text-gray-500 mb-1.5">
+                              <span>已支付 ¥{phasePaid.toLocaleString()}</span>
+                              <span>{phaseProgress.toFixed(0)}%</span>
+                            </div>
+                            <div className="w-full h-1.5 bg-gray-100 rounded-full overflow-hidden">
+                              <div
+                                className={cn(
+                                  'h-full rounded-full transition-all duration-500',
+                                  phase.status === 'paid'
+                                    ? 'bg-green-500'
+                                    : phase.status === 'in_progress'
+                                    ? 'bg-amber-500'
+                                    : 'bg-gray-300'
+                                )}
+                                style={{ width: `${phaseProgress}%` }}
+                              />
+                            </div>
+                            {isLawyer && (
+                              <div className="mt-3 pt-3 border-t border-gray-100">
+                                <button
+                                  onClick={() => handleOpenPaymentForm(phase.id)}
+                                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm bg-green-50 text-green-700 hover:bg-green-100 border border-green-200 transition-colors"
+                                >
+                                  <Plus className="w-4 h-4" />
+                                  添加收款
+                                </button>
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+
                 {isLawyer && (
                   <div>
                     {showPaymentForm ? (
@@ -794,6 +1189,23 @@ export default function CaseDetail() {
                           </div>
                           <div>
                             <label className="block text-sm font-medium text-gray-700 mb-1">
+                              关联阶段
+                            </label>
+                            <select
+                              value={paymentPhaseId}
+                              onChange={(e) => setPaymentPhaseId(e.target.value)}
+                              className="input-field"
+                            >
+                              <option value="">无对应阶段</option>
+                              {caseData.feePhases.map((phase) => (
+                                <option key={phase.id} value={phase.id}>
+                                  {phase.name} - ¥{phase.amount.toLocaleString()}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+                          <div>
+                            <label className="block text-sm font-medium text-gray-700 mb-1">
                               备注
                             </label>
                             <input
@@ -820,7 +1232,7 @@ export default function CaseDetail() {
                       </div>
                     ) : (
                       <button
-                        onClick={() => setShowPaymentForm(true)}
+                        onClick={() => handleOpenPaymentForm()}
                         className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg border-2 border-dashed border-gray-300 text-gray-600 hover:border-primary-400 hover:text-primary-600 hover:bg-primary-50 transition-all"
                       >
                         <Plus className="w-4 h-4" />
@@ -841,29 +1253,37 @@ export default function CaseDetail() {
                     </div>
                   ) : (
                     <div className="space-y-3">
-                      {caseData.paymentRecords.map((record) => (
-                        <div
-                          key={record.id}
-                          className="flex items-center justify-between p-4 bg-gray-50 rounded-xl"
-                        >
-                          <div className="flex items-center gap-3">
-                            <div className="w-10 h-10 rounded-full bg-green-100 flex items-center justify-center">
-                              <DollarSign className="w-5 h-5 text-green-600" />
+                      {caseData.paymentRecords.map((record) => {
+                        const phase = record.phaseId ? getPhaseById(record.phaseId) : null;
+                        return (
+                          <div
+                            key={record.id}
+                            className="flex items-center justify-between p-4 bg-gray-50 rounded-xl"
+                          >
+                            <div className="flex items-center gap-3">
+                              <div className="w-10 h-10 rounded-full bg-green-100 flex items-center justify-center">
+                                <DollarSign className="w-5 h-5 text-green-600" />
+                              </div>
+                              <div>
+                                <p className="font-semibold text-gray-900">
+                                  ¥{record.amount.toLocaleString()}
+                                </p>
+                                {phase && (
+                                  <p className="text-xs text-primary-600 font-medium">
+                                    {phase.name}
+                                  </p>
+                                )}
+                                {record.remark && (
+                                  <p className="text-sm text-gray-500">{record.remark}</p>
+                                )}
+                              </div>
                             </div>
-                            <div>
-                              <p className="font-semibold text-gray-900">
-                                ¥{record.amount.toLocaleString()}
-                              </p>
-                              {record.remark && (
-                                <p className="text-sm text-gray-500">{record.remark}</p>
-                              )}
-                            </div>
+                            <span className="text-sm text-gray-400">
+                              {record.paidAt ? formatDate(record.paidAt) : '-'}
+                            </span>
                           </div>
-                          <span className="text-sm text-gray-400">
-                            {record.paidAt || formatDate(record.paidAt || '')}
-                          </span>
-                        </div>
-                      ))}
+                        );
+                      })}
                     </div>
                   )}
                 </div>

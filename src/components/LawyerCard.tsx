@@ -1,5 +1,5 @@
 import { Star, MapPin, Calendar, Clock, Briefcase, User } from 'lucide-react';
-import { PRACTICE_AREA_LABELS, FEE_TYPE_LABELS } from '../../shared/types';
+import { PRACTICE_AREA_LABELS, FEE_TYPE_LABELS, VERIFICATION_STATUS_LABELS } from '../../shared/types';
 import type { LawyerWithProfile } from '../../shared/types';
 import { cn } from '@/lib/utils';
 
@@ -31,9 +31,17 @@ export default function LawyerCard({ lawyer, onBook }: LawyerCardProps) {
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-3 mb-1">
             <h3 className="font-serif text-lg font-semibold text-gray-900 truncate">{lawyer.name}</h3>
-            {profile.verified && (
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-primary-50 text-primary-700 text-xs font-medium border border-primary-200">
-                已认证
+            {profile.verificationStatus === 'verified' || profile.verified ? (
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-green-50 text-green-700 text-xs font-medium border border-green-200">
+                {VERIFICATION_STATUS_LABELS.verified}
+              </span>
+            ) : profile.verificationStatus === 'pending' ? (
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 text-xs font-medium border border-amber-200">
+                审核中
+              </span>
+            ) : (
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-gray-50 text-gray-600 text-xs font-medium border border-gray-200">
+                待核验
               </span>
             )}
           </div>

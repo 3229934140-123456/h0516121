@@ -12,12 +12,13 @@ import {
   XCircle,
   Briefcase,
   AlertCircle,
+  Upload,
 } from 'lucide-react';
 import { appointmentApi, caseApi } from '@/lib/api';
 import { useAuthStore } from '@/store/useAuthStore';
 import StatusBadge from '@/components/StatusBadge';
 import Layout from '@/components/Layout';
-import type { Appointment, AppointmentStatus } from '../../shared/types';
+import type { Appointment, AppointmentStatus, CaseFile } from '../../shared/types';
 import { cn } from '@/lib/utils';
 
 export default function AppointmentDetail() {
@@ -65,17 +66,9 @@ export default function AppointmentDetail() {
     if (!appointment) return;
     setCreatingCase(true);
     try {
-      const newCase = await caseApi.create({
-        appointmentId: appointment.id,
-        lawyerId: appointment.lawyerId,
-        clientId: appointment.clientId,
-        title: `${appointment.clientName || '当事人'}的案件`,
-        description: appointment.caseSummary,
-        totalFee: appointment.fee,
-        status: 'consulting',
-        paymentStatus: appointment.isFree ? 'paid' : 'unpaid',
-      });
-      navigate(`/cases/${newCase.id}`);
+      const customTitle = `${appointment.clientName || '当事人'}的案件`;
+      const newCase = await caseApi.createFromAppointment(appointment.id, customTitle);
+      navigate(`/case/${newCase.id}`);
     } catch (error) {
       console.error('创建案件失败:', error);
     } finally {
@@ -86,6 +79,11 @@ export default function AppointmentDetail() {
   const formatDateTime = (dateStr: string) => {
     const date = new Date(dateStr);
     return `${date.getFullYear()}年${date.getMonth() + 1}月${date.getDate()}日 ${date.getHours().toString().padStart(2, '0')}:${date.getMinutes().toString().padStart(2, '0')}`;
+  };
+
+  const formatDate = (dateStr: string) => {
+    const date = new Date(dateStr);
+    return `${date.getFullYear()}-${(date.getMonth() + 1).toString().padStart(2, '0')}-${date.getDate().toString().padStart(2, '0')} ${date.getHours().toString().padStart(2, '0')}:${date.getMinutes().toString().padStart(2, '0')}`;
   };
 
   const formatCurrency = (amount: number) => {
@@ -248,18 +246,24 @@ export default function AppointmentDetail() {
                   上传材料
                 </h2>
                 <div className="space-y-2">
-                  {appointment.materials.map((material, index) => (
+                  {appointment.materials.map((material: CaseFile) => (
                     <a
-                      key={index}
-                      href={material}
+                      key={material.id}
+                      href={material.url}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="flex items-center gap-3 p-3 rounded-lg bg-gray-50 hover:bg-primary-50 transition-colors"
                     >
                       <FileText className="w-5 h-5 text-primary-600 flex-shrink-0" />
-                      <span className="text-sm text-gray-700 truncate flex-1">
-                        材料 {index + 1}
-                      </span>
+                      <div className="flex-1 min-w-0">
+                        <p className="text-sm font-medium text-gray-900 truncate">
+                          {material.name}
+                        </p>
+                        <div className="flex items-center gap-1 mt-1 text-xs text-gray-500">
+                          <Upload className="w-3 h-3" />
+                          <span>上传时间：{formatDate(material.uploadedAt)}</span>
+                        </div>
+                      </div>
                     </a>
                   ))}
                 </div>

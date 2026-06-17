@@ -4,6 +4,7 @@ import type {
   ClientProfile,
   Appointment,
   LegalCase,
+  FeePhase,
   LoginRequest,
   RegisterRequest,
   AuthResponse,
@@ -77,6 +78,8 @@ export const caseApi = {
   get: (id: string) => request<LegalCase>(`/cases/${id}`),
   create: (data: Partial<LegalCase>) =>
     request<LegalCase>('/cases', { method: 'POST', body: JSON.stringify(data) }),
+  createFromAppointment: (appointmentId: string, title?: string) =>
+    request<LegalCase>('/cases/from-appointment', { method: 'POST', body: JSON.stringify({ appointmentId, title }) }),
   update: (id: string, data: Partial<LegalCase>) =>
     request<LegalCase>(`/cases/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
   accept: (id: string) => request<LegalCase>(`/cases/${id}/accept`, { method: 'PUT' }),
@@ -84,7 +87,13 @@ export const caseApi = {
     request<LegalCase>(`/cases/${id}/nodes`, { method: 'POST', body: JSON.stringify(data) }),
   updateNode: (caseId: string, nodeId: string, data: any) =>
     request<LegalCase>(`/cases/${caseId}/nodes/${nodeId}`, { method: 'PUT', body: JSON.stringify(data) }),
-  addPayment: (id: string, data: { amount: number; paidAt?: string; remark?: string }) =>
+  addPhase: (caseId: string, data: Partial<FeePhase>) =>
+    request<LegalCase>(`/cases/${caseId}/phases`, { method: 'POST', body: JSON.stringify(data) }),
+  updatePhase: (caseId: string, phaseId: string, data: Partial<FeePhase>) =>
+    request<LegalCase>(`/cases/${caseId}/phases/${phaseId}`, { method: 'PUT', body: JSON.stringify(data) }),
+  deletePhase: (caseId: string, phaseId: string) =>
+    request<LegalCase>(`/cases/${caseId}/phases/${phaseId}`, { method: 'DELETE' }),
+  addPayment: (id: string, data: { amount: number; paidAt?: string; remark?: string; phaseId?: string }) =>
     request<LegalCase>(`/cases/${id}/payments`, { method: 'POST', body: JSON.stringify(data) }),
   updatePayment: (id: string, data: { totalFee?: number; paymentStatus?: string }) =>
     request<LegalCase>(`/cases/${id}/payment`, { method: 'PUT', body: JSON.stringify(data) }),

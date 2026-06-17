@@ -91,7 +91,9 @@ router.post('/register', (req, res) => {
       feeType: data.feeType || 'hourly',
       feeAmount: data.feeAmount || 0,
       bio: data.bio || '',
+      licenseImage: data.licenseImage || '',
       verified: false,
+      verificationStatus: 'pending',
       rating: 5.0,
       yearsOfExperience: 0,
     });

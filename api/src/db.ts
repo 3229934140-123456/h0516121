@@ -15,6 +15,9 @@ import type {
   PaymentRecord,
   CaseFile,
   ConsultationRecord,
+  FeePhase,
+  VerificationStatus,
+  PhaseStatus,
 } from '../../shared/types.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -86,6 +89,15 @@ function seedDatabase() {
       createdAt: '2025-03-05T11:00:00Z',
     },
     {
+      id: 'u_lawyer_4',
+      role: 'lawyer',
+      name: '赵律师',
+      phone: '13800000004',
+      email: 'zhao@law.com',
+      passwordHash: DEMO_PASSWORD_HASH,
+      createdAt: '2025-05-20T14:00:00Z',
+    },
+    {
       id: 'u_client_1',
       role: 'client',
       name: '陈女士',
@@ -116,6 +128,7 @@ function seedDatabase() {
       feeAmount: 800,
       bio: '执业12年，专注于婚姻家庭及劳动争议领域，处理过上千起案件，以专业细致的态度为当事人争取最大权益。',
       verified: true,
+      verificationStatus: 'verified',
       rating: 4.9,
       yearsOfExperience: 12,
       licenseImage: '',
@@ -130,6 +143,7 @@ function seedDatabase() {
       feeAmount: 5000,
       bio: '法学博士，曾任职于知名企业法务部，精通商业合同谈判与刑事辩护，善于处理复杂疑难案件。',
       verified: true,
+      verificationStatus: 'verified',
       rating: 4.8,
       yearsOfExperience: 8,
       licenseImage: '',
@@ -144,9 +158,25 @@ function seedDatabase() {
       feeAmount: 600,
       bio: '资深律师，20年执业经验，擅长商业纠纷、劳资争议及各类民事案件，办案严谨务实。',
       verified: true,
+      verificationStatus: 'verified',
       rating: 5.0,
       yearsOfExperience: 20,
       licenseImage: '',
+    },
+    {
+      id: 'lp_4',
+      userId: 'u_lawyer_4',
+      firm: '深圳市诚信律师事务所',
+      practiceAreas: ['marriage', 'commercial'] as PracticeArea[],
+      serviceRegions: ['深圳', '广州'],
+      feeType: 'hourly' as FeeType,
+      feeAmount: 700,
+      bio: '执业5年，专注于婚姻家庭和商业合同领域，办案认真负责。',
+      verified: false,
+      verificationStatus: 'pending',
+      rating: 5.0,
+      yearsOfExperience: 5,
+      licenseImage: '/uploads/license_zhao.jpg',
     },
   ];
 
@@ -165,7 +195,7 @@ function seedDatabase() {
       isFree: false,
       fee: 800,
       caseSummary: '离婚财产分割咨询，涉及房产和子女抚养权问题',
-      materials: [],
+      materials: [] as CaseFile[],
       status: 'confirmed',
       createdAt: '2026-06-10T08:00:00Z',
     },
@@ -178,7 +208,7 @@ function seedDatabase() {
       isFree: false,
       fee: 5000,
       caseSummary: '公司合同纠纷，对方拖欠货款200万',
-      materials: [],
+      materials: [] as CaseFile[],
       status: 'pending',
       createdAt: '2026-06-15T09:30:00Z',
     },
@@ -191,7 +221,7 @@ function seedDatabase() {
       isFree: true,
       fee: 0,
       caseSummary: '劳动纠纷免费咨询，公司无故辞退',
-      materials: [],
+      materials: [] as CaseFile[],
       status: 'completed',
       createdAt: '2026-06-05T11:00:00Z',
     },
@@ -265,10 +295,17 @@ function seedDatabase() {
       appointmentId: 'apt_3',
       title: '离婚财产分割与抚养权纠纷',
       description: '陈女士离婚案，涉及北京朝阳区一套房产及8岁子女抚养权。',
+      initialConsultation: {
+        fee: 0,
+        isFree: true,
+        appointmentTime: '2026-06-10T15:00:00Z',
+        duration: 60,
+      },
       status: 'in_progress',
       totalFee: 30000,
       paymentStatus: 'partial',
       paymentRecords,
+      feePhases: [] as FeePhase[],
       materials,
       nodes,
       consultationRecords,
@@ -285,6 +322,7 @@ function seedDatabase() {
       totalFee: 0,
       paymentStatus: 'unpaid',
       paymentRecords: [],
+      feePhases: [] as FeePhase[],
       materials: [],
       nodes: [],
       consultationRecords: [],
@@ -351,9 +389,15 @@ export function createClientProfile(profile: ClientProfile): ClientProfile {
   return profile;
 }
 
-export function getAllLawyers(filters?: { area?: string; region?: string; feeType?: string }): Array<{ user: UserWithPassword; profile: LawyerProfile }> {
+export function getAllLawyers(
+  filters?: { area?: string; region?: string; feeType?: string },
+  includeUnverified: boolean = false
+): Array<{ user: UserWithPassword; profile: LawyerProfile }> {
   return db.lawyerProfiles
     .filter((p) => {
+      if (!includeUnverified) {
+        if (!p.verified || p.verificationStatus !== 'verified') return false;
+      }
       if (filters?.area && filters.area !== 'all' && !p.practiceAreas.includes(filters.area as PracticeArea)) return false;
       if (filters?.region && filters.region !== 'all' && !p.serviceRegions.includes(filters.region)) return false;
       if (filters?.feeType && filters.feeType !== 'all' && p.feeType !== filters.feeType) return false;
@@ -410,6 +454,63 @@ export function updateAppointment(id: string, updates: Partial<Appointment>): Ap
   db.appointments[idx] = { ...db.appointments[idx], ...updates };
   saveDatabase();
   return getAppointmentById(id);
+}
+
+export function createCaseFromAppointment(appointmentId: string, customTitle?: string): LegalCase | undefined {
+  const appointment = db.appointments.find((a) => a.id === appointmentId);
+  if (!appointment) return undefined;
+
+  const caseId = newId('case');
+  const now = new Date().toISOString();
+
+  const consultationRecord: ConsultationRecord = {
+    id: newId('rec'),
+    caseId,
+    content: `初次咨询：${appointment.caseSummary}。咨询费用：${appointment.isFree ? '免费' : `${appointment.fee}元`}，时长：${appointment.duration}分钟。`,
+    createdAt: now,
+  };
+
+  const initialNode: CaseNode = {
+    id: newId('node'),
+    title: '初次咨询',
+    date: appointment.appointmentTime,
+    description: appointment.caseSummary,
+    completed: true,
+    createdAt: now,
+  };
+
+  const caseTitle = customTitle?.trim() || (appointment.caseSummary.length > 30
+    ? appointment.caseSummary.slice(0, 30) + '...'
+    : appointment.caseSummary || `${findUserById(appointment.clientId)?.name || '当事人'}的案件`);
+
+  const legalCase: LegalCase = {
+    id: caseId,
+    lawyerId: appointment.lawyerId,
+    clientId: appointment.clientId,
+    appointmentId: appointment.id,
+    title: caseTitle,
+    description: appointment.caseSummary,
+    initialConsultation: {
+      fee: appointment.fee,
+      isFree: appointment.isFree,
+      appointmentTime: appointment.appointmentTime,
+      duration: appointment.duration,
+    },
+    status: 'consulting',
+    totalFee: appointment.fee,
+    paymentStatus: appointment.fee === 0 ? 'unpaid' : 'unpaid',
+    paymentRecords: [],
+    feePhases: [] as FeePhase[],
+    materials: [...appointment.materials],
+    nodes: [initialNode],
+    consultationRecords: [consultationRecord],
+    createdAt: now,
+    updatedAt: now,
+  };
+
+  db.legalCases.push(legalCase);
+  saveDatabase();
+  return getCaseById(caseId);
 }
 
 export function getCases(filters?: { lawyerId?: string; clientId?: string }): LegalCase[] {
@@ -471,10 +572,61 @@ export function updateCaseNode(caseId: string, nodeId: string, updates: Partial<
   return getCaseById(caseId);
 }
 
+export function addFeePhase(caseId: string, phase: FeePhase): LegalCase | undefined {
+  const c = db.legalCases.find((x) => x.id === caseId);
+  if (!c) return undefined;
+  c.feePhases.push(phase);
+  c.updatedAt = new Date().toISOString();
+  saveDatabase();
+  return getCaseById(caseId);
+}
+
+export function updateFeePhase(caseId: string, phaseId: string, updates: Partial<FeePhase>): LegalCase | undefined {
+  const c = db.legalCases.find((x) => x.id === caseId);
+  if (!c) return undefined;
+  const idx = c.feePhases.findIndex((p) => p.id === phaseId);
+  if (idx === -1) return undefined;
+  c.feePhases[idx] = { ...c.feePhases[idx], ...updates };
+  c.updatedAt = new Date().toISOString();
+  saveDatabase();
+  return getCaseById(caseId);
+}
+
+export function deleteFeePhase(caseId: string, phaseId: string): LegalCase | undefined {
+  const c = db.legalCases.find((x) => x.id === caseId);
+  if (!c) return undefined;
+  c.feePhases = c.feePhases.filter((p) => p.id !== phaseId);
+  c.updatedAt = new Date().toISOString();
+  saveDatabase();
+  return getCaseById(caseId);
+}
+
 export function addPaymentRecord(caseId: string, record: PaymentRecord): LegalCase | undefined {
   const c = db.legalCases.find((x) => x.id === caseId);
   if (!c) return undefined;
   c.paymentRecords.push(record);
+
+  if (record.phaseId) {
+    const phaseIdx = c.feePhases.findIndex((p) => p.id === record.phaseId);
+    if (phaseIdx !== -1) {
+      const phase = c.feePhases[phaseIdx];
+      const phasePayments = c.paymentRecords
+        .filter((r) => r.phaseId === record.phaseId)
+        .reduce((s, r) => s + r.amount, 0);
+      let status: PhaseStatus = 'pending';
+      if (phasePayments >= phase.amount) {
+        status = 'paid';
+      } else if (phasePayments > 0) {
+        status = 'in_progress';
+      }
+      c.feePhases[phaseIdx] = {
+        ...phase,
+        status,
+        paidAt: status === 'paid' ? (record.paidAt || new Date().toISOString()) : phase.paidAt,
+      };
+    }
+  }
+
   const totalPaid = c.paymentRecords.reduce((s, r) => s + r.amount, 0);
   if (totalPaid === 0) c.paymentStatus = 'unpaid';
   else if (totalPaid >= c.totalFee) c.paymentStatus = 'paid';

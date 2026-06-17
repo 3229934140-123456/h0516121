@@ -15,12 +15,12 @@ import { appointmentApi, caseApi } from '@/lib/api';
 import { useAuthStore } from '@/store/useAuthStore';
 import StatusBadge from '@/components/StatusBadge';
 import Layout from '@/components/Layout';
-import type { Appointment, LegalCase } from '../../shared/types';
+import type { Appointment, LegalCase, LawyerProfile } from '../../shared/types';
 import { cn } from '@/lib/utils';
 
 export default function Dashboard() {
   const navigate = useNavigate();
-  const { user } = useAuthStore();
+  const { user, profile } = useAuthStore();
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [cases, setCases] = useState<LegalCase[]>([]);
   const [loading, setLoading] = useState(true);
@@ -86,6 +86,39 @@ export default function Dashboard() {
 
         {isLawyer ? (
           <>
+            {profile && 'verificationStatus' in profile && (
+              <div className="card p-6 mb-6">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-3">
+                    <div className="w-12 h-12 rounded-xl bg-primary-50 flex items-center justify-center">
+                      <FileText className="w-6 h-6 text-primary-600" />
+                    </div>
+                    <div>
+                      <div className="flex items-center gap-2 mb-1">
+                        <h3 className="font-semibold text-gray-900">执业证核验状态</h3>
+                        <StatusBadge type="verification" status={(profile as LawyerProfile).verificationStatus} />
+                      </div>
+                      {(profile as LawyerProfile).verificationStatus === 'pending' && (
+                        <p className="text-sm text-amber-700">
+                          您的律师执业证正在平台核验中，通过前暂不会在公开律师列表中显示
+                        </p>
+                      )}
+                      {(profile as LawyerProfile).verificationStatus === 'rejected' && (
+                        <p className="text-sm text-red-600">
+                          您的律师执业证核验未通过，请重新上传清晰的证件照片
+                        </p>
+                      )}
+                      {(profile as LawyerProfile).verificationStatus === 'verified' && (
+                        <p className="text-sm text-green-700">
+                          您的律师执业证已通过平台核验
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
               <div className="card p-6">
                 <div className="flex items-center justify-between">

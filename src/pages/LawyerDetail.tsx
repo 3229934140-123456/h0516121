@@ -17,9 +17,10 @@ import {
   CreditCard,
   Gift,
 } from 'lucide-react';
+import { v4 as uuidv4 } from 'uuid';
 import { lawyerApi, appointmentApi, uploadApi } from '@/lib/api';
 import { PRACTICE_AREA_LABELS, FEE_TYPE_LABELS } from '../../shared/types';
-import type { User as UserType, LawyerProfile } from '../../shared/types';
+import type { User as UserType, LawyerProfile, CaseFile } from '../../shared/types';
 import { cn } from '@/lib/utils';
 
 const TIME_SLOTS = [
@@ -42,7 +43,7 @@ export default function LawyerDetail() {
   const [selectedTime, setSelectedTime] = useState('');
   const [isFree, setIsFree] = useState(true);
   const [caseSummary, setCaseSummary] = useState('');
-  const [uploadedFiles, setUploadedFiles] = useState<Array<{ url: string; name: string }>>([]);
+  const [uploadedFiles, setUploadedFiles] = useState<CaseFile[]>([]);
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   const fetchLawyer = async () => {
@@ -84,7 +85,13 @@ export default function LawyerDetail() {
     for (const file of Array.from(files)) {
       try {
         const result = await uploadApi.file(file);
-        setUploadedFiles((prev) => [...prev, { url: result.url, name: result.name }]);
+        const caseFile: CaseFile = {
+          id: uuidv4(),
+          name: result.name || file.name,
+          url: result.url,
+          uploadedAt: new Date().toISOString(),
+        };
+        setUploadedFiles((prev) => [...prev, caseFile]);
       } catch (error) {
         console.error('文件上传失败:', error);
       }
@@ -115,7 +122,7 @@ export default function LawyerDetail() {
         isFree,
         fee: isFree ? 0 : lawyer.profile.feeAmount,
         caseSummary,
-        materials: uploadedFiles.map((f) => f.url),
+        materials: uploadedFiles,
       });
       setMessage({ type: 'success', text: '预约提交成功！律师将尽快确认。' });
       setSelectedDate('');

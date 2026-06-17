@@ -7,14 +7,14 @@ import {
   DollarSign,
   Filter,
   ChevronRight,
-  AlertCircle,
+  CalendarDays,
+  AlertTriangle,
 } from 'lucide-react';
 import { caseApi } from '@/lib/api';
 import {
   CASE_STATUS_LABELS,
-  PAYMENT_STATUS_LABELS,
 } from '../../shared/types';
-import type { LegalCase, CaseStatus, PaymentStatus } from '../../shared/types';
+import type { LegalCase, CaseNode, CaseStatus, PaymentStatus } from '../../shared/types';
 import { cn } from '@/lib/utils';
 import StatusBadge from '@/components/StatusBadge';
 
@@ -25,6 +25,51 @@ const STATUS_OPTIONS: Array<{ value: '' | CaseStatus; label: string }> = [
   { value: 'in_progress', label: CASE_STATUS_LABELS.in_progress },
   { value: 'closed', label: CASE_STATUS_LABELS.closed },
 ];
+
+type NodeUrgency = 'expired' | 'urgent' | 'normal' | 'completed';
+
+function getNodeUrgency(node: CaseNode): NodeUrgency {
+  if (node.completed) {
+    return 'completed';
+  }
+  if (!node.date) {
+    return 'normal';
+  }
+
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+
+  const nodeDate = new Date(node.date);
+  nodeDate.setHours(0, 0, 0, 0);
+
+  const sevenDaysLater = new Date(today);
+  sevenDaysLater.setDate(sevenDaysLater.getDate() + 7);
+  sevenDaysLater.setHours(23, 59, 59, 999);
+
+  if (nodeDate.getTime() < today.getTime()) {
+    return 'expired';
+  }
+  if (nodeDate.getTime() >= today.getTime() && nodeDate.getTime() <= sevenDaysLater.getTime()) {
+    return 'urgent';
+  }
+  return 'normal';
+}
+
+function getCaseUrgencyNodes(caseItem: LegalCase) {
+  const expired: CaseNode[] = [];
+  const urgent: CaseNode[] = [];
+
+  for (const node of caseItem.nodes) {
+    const urgency = getNodeUrgency(node);
+    if (urgency === 'expired') {
+      expired.push(node);
+    } else if (urgency === 'urgent') {
+      urgent.push(node);
+    }
+  }
+
+  return { expired, urgent };
+}
 
 function formatDate(dateStr: string) {
   const date = new Date(dateStr);
@@ -115,57 +160,85 @@ export default function Cases() {
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {filteredCases.map((item, index) => (
-              <div
-                key={item.id}
-                className={cn(
-                  'card p-6 cursor-pointer hover:-translate-y-1 transition-all duration-300 animate-fade-in-up',
-                  `stagger-${Math.min(index + 1, 5)}`
-                )}
-                onClick={() => navigate(`/case/${item.id}`)}
-              >
-                <div className="flex items-start justify-between gap-3 mb-4">
-                  <h3 className="font-semibold text-lg text-gray-900 line-clamp-2 flex-1">
-                    {item.title}
-                  </h3>
-                  <StatusBadge type="case" status={item.status} />
-                </div>
+            {filteredCases.map((item, index) => {
+              const { expired, urgent } = getCaseUrgencyNodes(item);
+              const hasUrgency = expired.length > 0 || urgent.length > 0;
 
-                <div className="space-y-3 mb-5">
-                  <div className="flex items-center gap-2 text-sm text-gray-600">
-                    <User className="w-4 h-4 text-gray-400" />
-                    <span className="truncate">
-                      {item.clientName || '当事人'} / {item.lawyerName || '律师'}
-                    </span>
+              return (
+                <div
+                  key={item.id}
+                  className={cn(
+                    'card p-6 cursor-pointer hover:-translate-y-1 transition-all duration-300 animate-fade-in-up flex flex-col',
+                    `stagger-${Math.min(index + 1, 5)}`
+                  )}
+                  onClick={() => navigate(`/case/${item.id}`)}
+                >
+                  <div className="flex items-start justify-between gap-3 mb-4">
+                    <h3 className="font-semibold text-lg text-gray-900 line-clamp-2 flex-1">
+                      {item.title}
+                    </h3>
+                    <StatusBadge type="case" status={item.status} />
                   </div>
-                  <div className="flex items-center gap-2 text-sm text-gray-600">
-                    <DollarSign className="w-4 h-4 text-gray-400" />
-                    <StatusBadge
-                      type="payment"
-                      status={item.paymentStatus as PaymentStatus}
-                    />
-                    <span className="text-gray-500">
-                      总额 ¥{item.totalFee.toLocaleString()}
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-2 text-sm text-gray-500">
-                    <Clock className="w-4 h-4 text-gray-400" />
-                    <span>{formatDate(item.updatedAt)}</span>
-                  </div>
-                </div>
 
-                <div className="flex items-center justify-between pt-4 border-t border-gray-100">
-                  <span className="text-xs text-gray-400">
-                    {item.nodes.filter((n) => n.completed).length} /{' '}
-                    {item.nodes.length} 节点完成
-                  </span>
-                  <div className="flex items-center gap-1 text-primary-600 font-medium text-sm">
-                    查看详情
-                    <ChevronRight className="w-4 h-4" />
+                  <div className="space-y-3 mb-5">
+                    <div className="flex items-center gap-2 text-sm text-gray-600">
+                      <User className="w-4 h-4 text-gray-400" />
+                      <span className="truncate">
+                        {item.clientName || '当事人'} / {item.lawyerName || '律师'}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-2 text-sm text-gray-600">
+                      <DollarSign className="w-4 h-4 text-gray-400" />
+                      <StatusBadge
+                        type="payment"
+                        status={item.paymentStatus as PaymentStatus}
+                      />
+                      <span className="text-gray-500">
+                        总额 ¥{item.totalFee.toLocaleString()}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-2 text-sm text-gray-500">
+                      <Clock className="w-4 h-4 text-gray-400" />
+                      <span>{formatDate(item.updatedAt)}</span>
+                    </div>
+                  </div>
+
+                  {hasUrgency && (
+                    <div className="space-y-2 mb-5">
+                      {expired.length > 0 && (
+                        <div className="flex items-center gap-2 px-3 py-2 bg-red-50 border border-red-200 rounded-lg text-red-700 text-sm">
+                          <CalendarDays className="w-4 h-4 flex-shrink-0" />
+                          <span className="font-medium">
+                            📅 {expired.length}个节点已过期
+                          </span>
+                        </div>
+                      )}
+                      {urgent.length > 0 && (
+                        <div className="flex items-center gap-2 px-3 py-2 bg-amber-50 border border-amber-200 rounded-lg text-amber-700 text-sm">
+                          <AlertTriangle className="w-4 h-4 flex-shrink-0" />
+                          <span className="font-medium">
+                            ⏰ {urgent.length}个节点临近（7天内）
+                          </span>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  <div className="mt-auto pt-4 border-t border-gray-100">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs text-gray-400">
+                        {item.nodes.filter((n) => n.completed).length} /{' '}
+                        {item.nodes.length} 节点完成
+                      </span>
+                      <div className="flex items-center gap-1 text-primary-600 font-medium text-sm">
+                        查看详情
+                        <ChevronRight className="w-4 h-4" />
+                      </div>
+                    </div>
                   </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </div>

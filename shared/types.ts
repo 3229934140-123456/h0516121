@@ -10,6 +10,10 @@ export type CaseStatus = 'consulting' | 'accepted' | 'in_progress' | 'closed';
 
 export type PaymentStatus = 'unpaid' | 'partial' | 'paid';
 
+export type VerificationStatus = 'pending' | 'verified' | 'rejected';
+
+export type PhaseStatus = 'pending' | 'in_progress' | 'paid';
+
 export interface User {
   id: string;
   role: UserRole;
@@ -35,6 +39,7 @@ export interface LawyerProfile {
   bio: string;
   licenseImage?: string;
   verified: boolean;
+  verificationStatus: VerificationStatus;
   rating: number;
   yearsOfExperience: number;
 }
@@ -57,7 +62,7 @@ export interface Appointment {
   isFree: boolean;
   fee: number;
   caseSummary: string;
-  materials: string[];
+  materials: CaseFile[];
   status: AppointmentStatus;
   createdAt: string;
   lawyerName?: string;
@@ -80,8 +85,19 @@ export interface CaseNode {
   createdAt: string;
 }
 
+export interface FeePhase {
+  id: string;
+  name: string;
+  amount: number;
+  deadline?: string;
+  status: PhaseStatus;
+  paidAt?: string;
+  remark?: string;
+}
+
 export interface PaymentRecord {
   id: string;
+  phaseId?: string;
   amount: number;
   paidAt?: string;
   remark?: string;
@@ -101,10 +117,17 @@ export interface LegalCase {
   appointmentId?: string;
   title: string;
   description: string;
+  initialConsultation?: {
+    fee: number;
+    isFree: boolean;
+    appointmentTime: string;
+    duration: number;
+  };
   status: CaseStatus;
   totalFee: number;
   paymentStatus: PaymentStatus;
   paymentRecords: PaymentRecord[];
+  feePhases: FeePhase[];
   materials: CaseFile[];
   nodes: CaseNode[];
   consultationRecords: ConsultationRecord[];
@@ -131,6 +154,7 @@ export interface RegisterRequest {
   feeType?: FeeType;
   feeAmount?: number;
   bio?: string;
+  licenseImage?: string;
 }
 
 export interface AuthResponse {
@@ -170,6 +194,18 @@ export const PAYMENT_STATUS_LABELS: Record<PaymentStatus, string> = {
   unpaid: '待收款',
   partial: '部分收款',
   paid: '已收齐',
+};
+
+export const VERIFICATION_STATUS_LABELS: Record<VerificationStatus, string> = {
+  pending: '待核验',
+  verified: '已核验',
+  rejected: '未通过',
+};
+
+export const PHASE_STATUS_LABELS: Record<PhaseStatus, string> = {
+  pending: '待支付',
+  in_progress: '部分支付',
+  paid: '已支付',
 };
 
 export const CITIES = ['北京', '上海', '广州', '深圳', '杭州', '南京', '成都', '武汉', '西安', '重庆'];

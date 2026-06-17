@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { User, LawyerProfile, ClientProfile } from '../../shared/types';
+import type { User, LawyerProfile, ClientProfile, RegisterRequest } from '../../shared/types';
 import { authApi } from '../lib/api';
 
 interface AuthState {
@@ -11,7 +11,7 @@ interface AuthState {
 
   setAuth: (token: string, user: User, profile?: LawyerProfile | ClientProfile) => void;
   login: (phone: string, password: string) => Promise<void>;
-  register: (data: any) => Promise<void>;
+  register: (data: RegisterRequest) => Promise<void>;
   logout: () => void;
   fetchMe: () => Promise<void>;
   clearError: () => void;
@@ -41,7 +41,7 @@ export const useAuthStore = create<AuthState>((set) => ({
     }
   },
 
-  register: async (data) => {
+  register: async (data: RegisterRequest) => {
     set({ isLoading: true, error: null });
     try {
       const res = await authApi.register(data);

@@ -12,12 +12,17 @@ import {
   addConsultationRecord,
   getAppointments,
   newId,
+  createCaseFromAppointment,
+  addFeePhase,
+  updateFeePhase,
+  deleteFeePhase,
 } from '../db.js';
 import type {
   LegalCase,
   CaseNode,
   PaymentRecord,
   ConsultationRecord,
+  FeePhase,
 } from '../../../shared/types.js';
 
 const router = Router();
@@ -33,6 +38,20 @@ router.get('/history', authMiddleware, requireRole('client'), (req: AuthRequest,
   const appointments = getAppointments({ clientId: req.userId });
   const cases = getCases({ clientId: req.userId });
   res.json({ appointments, cases });
+});
+
+router.post('/from-appointment', authMiddleware, requireRole('lawyer'), (req: AuthRequest, res) => {
+  const { appointmentId, title } = req.body as { appointmentId: string; title?: string };
+  if (!appointmentId) {
+    res.status(400).json({ error: '缺少预约ID' });
+    return;
+  }
+  const newCase = createCaseFromAppointment(appointmentId, title);
+  if (!newCase) {
+    res.status(404).json({ error: '预约不存在' });
+    return;
+  }
+  res.status(201).json(newCase);
 });
 
 router.get('/:id', authMiddleware, (req: AuthRequest, res) => {
@@ -74,6 +93,7 @@ router.post('/', authMiddleware, (req: AuthRequest, res) => {
     totalFee: data.totalFee || 0,
     paymentStatus: 'unpaid',
     paymentRecords: [],
+    feePhases: [],
     materials: [],
     nodes: [],
     consultationRecords: [],
@@ -148,6 +168,61 @@ router.put('/:id/nodes/:nodeId', authMiddleware, requireRole('lawyer'), (req: Au
   res.json(updated);
 });
 
+router.post('/:id/phases', authMiddleware, requireRole('lawyer'), (req: AuthRequest, res) => {
+  const c = getCaseById(req.params.id);
+  if (!c) {
+    res.status(404).json({ error: '案件不存在' });
+    return;
+  }
+  if (c.lawyerId !== req.userId) {
+    res.status(403).json({ error: '无权操作' });
+    return;
+  }
+  const data = req.body as { name: string; amount: number; deadline?: string; remark?: string };
+  if (!data.name || data.amount === undefined) {
+    res.status(400).json({ error: '阶段名称和金额不能为空' });
+    return;
+  }
+  const phase: FeePhase = {
+    id: newId('phase'),
+    name: data.name,
+    amount: data.amount,
+    deadline: data.deadline,
+    status: 'pending',
+    remark: data.remark,
+  };
+  const updated = addFeePhase(req.params.id, phase);
+  res.status(201).json(updated);
+});
+
+router.put('/:id/phases/:phaseId', authMiddleware, requireRole('lawyer'), (req: AuthRequest, res) => {
+  const c = getCaseById(req.params.id);
+  if (!c || c.lawyerId !== req.userId) {
+    res.status(403).json({ error: '无权操作' });
+    return;
+  }
+  const updated = updateFeePhase(req.params.id, req.params.phaseId, req.body);
+  if (!updated) {
+    res.status(404).json({ error: '阶段不存在' });
+    return;
+  }
+  res.json(updated);
+});
+
+router.delete('/:id/phases/:phaseId', authMiddleware, requireRole('lawyer'), (req: AuthRequest, res) => {
+  const c = getCaseById(req.params.id);
+  if (!c || c.lawyerId !== req.userId) {
+    res.status(403).json({ error: '无权操作' });
+    return;
+  }
+  const updated = deleteFeePhase(req.params.id, req.params.phaseId);
+  if (!updated) {
+    res.status(404).json({ error: '阶段不存在' });
+    return;
+  }
+  res.json(updated);
+});
+
 router.post('/:id/payments', authMiddleware, requireRole('lawyer'), (req: AuthRequest, res) => {
   const c = getCaseById(req.params.id);
   if (!c || c.lawyerId !== req.userId) {
@@ -164,6 +239,7 @@ router.post('/:id/payments', authMiddleware, requireRole('lawyer'), (req: AuthRe
     amount: data.amount,
     paidAt: data.paidAt || new Date().toISOString().slice(0, 10),
     remark: data.remark,
+    phaseId: data.phaseId,
   };
   const updated = addPaymentRecord(req.params.id, record);
   res.status(201).json(updated);

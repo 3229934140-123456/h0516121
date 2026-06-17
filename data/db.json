@@ -28,6 +28,15 @@
       "createdAt": "2025-03-05T11:00:00Z"
     },
     {
+      "id": "u_lawyer_4",
+      "role": "lawyer",
+      "name": "赵律师",
+      "phone": "13800000004",
+      "email": "zhao@law.com",
+      "passwordHash": "d263390b4d2b5bc350d08cda19e68992f06345fad3fd36a190eeca5a15805973",
+      "createdAt": "2025-05-20T14:00:00Z"
+    },
+    {
       "id": "u_client_1",
       "role": "client",
       "name": "陈女士",
@@ -63,6 +72,7 @@
       "feeAmount": 800,
       "bio": "执业12年，专注于婚姻家庭及劳动争议领域，处理过上千起案件，以专业细致的态度为当事人争取最大权益。",
       "verified": true,
+      "verificationStatus": "verified",
       "rating": 4.9,
       "yearsOfExperience": 12,
       "licenseImage": ""
@@ -84,6 +94,7 @@
       "feeAmount": 5000,
       "bio": "法学博士，曾任职于知名企业法务部，精通商业合同谈判与刑事辩护，善于处理复杂疑难案件。",
       "verified": true,
+      "verificationStatus": "verified",
       "rating": 4.8,
       "yearsOfExperience": 8,
       "licenseImage": ""
@@ -105,9 +116,31 @@
       "feeAmount": 600,
       "bio": "资深律师，20年执业经验，擅长商业纠纷、劳资争议及各类民事案件，办案严谨务实。",
       "verified": true,
+      "verificationStatus": "verified",
       "rating": 5,
       "yearsOfExperience": 20,
       "licenseImage": ""
+    },
+    {
+      "id": "lp_4",
+      "userId": "u_lawyer_4",
+      "firm": "深圳市诚信律师事务所",
+      "practiceAreas": [
+        "marriage",
+        "commercial"
+      ],
+      "serviceRegions": [
+        "深圳",
+        "广州"
+      ],
+      "feeType": "hourly",
+      "feeAmount": 700,
+      "bio": "执业5年，专注于婚姻家庭和商业合同领域，办案认真负责。",
+      "verified": false,
+      "verificationStatus": "pending",
+      "rating": 5,
+      "yearsOfExperience": 5,
+      "licenseImage": "/uploads/license_zhao.jpg"
     }
   ],
   "clientProfiles": [
@@ -169,6 +202,12 @@
       "appointmentId": "apt_3",
       "title": "离婚财产分割与抚养权纠纷",
       "description": "陈女士离婚案，涉及北京朝阳区一套房产及8岁子女抚养权。",
+      "initialConsultation": {
+        "fee": 0,
+        "isFree": true,
+        "appointmentTime": "2026-06-10T15:00:00Z",
+        "duration": 60
+      },
       "status": "in_progress",
       "totalFee": 30000,
       "paymentStatus": "partial",
@@ -178,6 +217,30 @@
           "amount": 10000,
           "paidAt": "2026-06-12",
           "remark": "首期律师费"
+        },
+        {
+          "id": "pay_1a30f282",
+          "amount": 10000,
+          "paidAt": "2026-06-17",
+          "remark": "?????",
+          "phaseId": "phase_9f2c9c8d"
+        }
+      ],
+      "feePhases": [
+        {
+          "id": "phase_9f2c9c8d",
+          "name": "?????",
+          "amount": 10000,
+          "deadline": "2026-06-20",
+          "status": "paid",
+          "paidAt": "2026-06-17"
+        },
+        {
+          "id": "phase_c6009a68",
+          "name": "??",
+          "amount": 20000,
+          "deadline": "2026-07-15",
+          "status": "pending"
         }
       ],
       "materials": [
@@ -229,7 +292,7 @@
         }
       ],
       "createdAt": "2026-06-10T12:00:00Z",
-      "updatedAt": "2026-06-15T09:00:00Z"
+      "updatedAt": "2026-06-17T10:14:41.430Z"
     },
     {
       "id": "case_2",
@@ -241,11 +304,52 @@
       "totalFee": 0,
       "paymentStatus": "unpaid",
       "paymentRecords": [],
+      "feePhases": [],
       "materials": [],
       "nodes": [],
       "consultationRecords": [],
       "createdAt": "2026-06-16T14:00:00Z",
       "updatedAt": "2026-06-16T14:00:00Z"
+    },
+    {
+      "id": "case_b5263039",
+      "lawyerId": "u_lawyer_1",
+      "clientId": "u_client_2",
+      "appointmentId": "apt_3",
+      "title": "????-????????",
+      "description": "劳动纠纷免费咨询，公司无故辞退",
+      "initialConsultation": {
+        "fee": 0,
+        "isFree": true,
+        "appointmentTime": "2026-06-10T15:00:00Z",
+        "duration": 60
+      },
+      "status": "consulting",
+      "totalFee": 0,
+      "paymentStatus": "unpaid",
+      "paymentRecords": [],
+      "feePhases": [],
+      "materials": [],
+      "nodes": [
+        {
+          "id": "node_1906f5f1",
+          "title": "初次咨询",
+          "date": "2026-06-10T15:00:00Z",
+          "description": "劳动纠纷免费咨询，公司无故辞退",
+          "completed": true,
+          "createdAt": "2026-06-17T10:14:26.081Z"
+        }
+      ],
+      "consultationRecords": [
+        {
+          "id": "rec_07627c4c",
+          "caseId": "case_b5263039",
+          "content": "初次咨询：劳动纠纷免费咨询，公司无故辞退。咨询费用：免费，时长：60分钟。",
+          "createdAt": "2026-06-17T10:14:26.081Z"
+        }
+      ],
+      "createdAt": "2026-06-17T10:14:26.081Z",
+      "updatedAt": "2026-06-17T10:14:26.081Z"
     }
   ]
 }
