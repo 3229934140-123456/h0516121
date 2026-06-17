@@ -7,9 +7,26 @@ import {
   getAllVerificationHistory,
   getVerificationHistoryByLawyer,
   findUserById,
+  getAllLawyers,
 } from '../db.js';
 
 const router = Router();
+
+router.get('/dashboard-stats', authMiddleware, requireRole('admin'), (_req: AuthRequest, res) => {
+  const pendingVerifications = getPendingVerifications().length;
+  const allLawyers = getAllLawyers(undefined, true);
+  const totalLawyers = allLawyers.length;
+  const verifiedLawyers = allLawyers.filter((l) => l.profile.verificationStatus === 'verified').length;
+  const rejectedLawyers = allLawyers.filter((l) => l.profile.verificationStatus === 'rejected').length;
+  const recentHistory = getAllVerificationHistory(5);
+  res.json({
+    pendingVerifications,
+    totalLawyers,
+    verifiedLawyers,
+    rejectedLawyers,
+    recentHistory,
+  });
+});
 
 router.get('/pending-verifications', authMiddleware, requireRole('admin'), (_req: AuthRequest, res) => {
   const list = getPendingVerifications();

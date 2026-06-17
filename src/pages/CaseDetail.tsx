@@ -36,6 +36,7 @@ import type {
   CaseFile,
   PaymentStatus,
   FeePhase,
+  PhaseStatus,
 } from '../../shared/types';
 import { cn } from '@/lib/utils';
 import StatusBadge from '@/components/StatusBadge';
@@ -125,6 +126,8 @@ export default function CaseDetail() {
   const [paymentAmountError, setPaymentAmountError] = useState<string | null>(null);
 
   const [confirmDeletePhaseId, setConfirmDeletePhaseId] = useState<string | null>(null);
+
+  const [paymentFilterPhase, setPaymentFilterPhase] = useState<string>('');
 
   const [uploading, setUploading] = useState(false);
 
@@ -318,7 +321,18 @@ export default function CaseDetail() {
   const handlePhaseAmountChange = (value: string) => {
     setPhaseAmount(value);
     const validation = validateAmount(value);
-    setPhaseAmountError(validation.error);
+    if (!validation.valid) {
+      setPhaseAmountError(validation.error);
+      return;
+    }
+    if (editingPhase && phaseStatusMap[editingPhase.id]) {
+      const phasePaid = phaseStatusMap[editingPhase.id].paid;
+      if (validation.num < phasePaid) {
+        setPhaseAmountError(`新金额不能低于已收金额 ¥${phasePaid.toLocaleString()}`);
+        return;
+      }
+    }
+    setPhaseAmountError(null);
   };
 
   const handleSubmitPhase = async (e: React.FormEvent) => {
@@ -329,6 +343,14 @@ export default function CaseDetail() {
     if (!validation.valid) {
       setPhaseAmountError(validation.error);
       return;
+    }
+
+    if (editingPhase && phaseStatusMap[editingPhase.id]) {
+      const phasePaid = phaseStatusMap[editingPhase.id].paid;
+      if (validation.num < phasePaid) {
+        setPhaseAmountError(`新金额不能低于已收金额 ¥${phasePaid.toLocaleString()}`);
+        return;
+      }
     }
 
     try {
@@ -502,6 +524,29 @@ export default function CaseDetail() {
     return 'partial';
   }, [totalPaid, computedTotalFee]);
 
+  const phaseStatusMap = useMemo(() => {
+    const map: Record<string, { status: PhaseStatus; paid: number }> = {};
+    caseData?.feePhases.forEach(phase => {
+      const phasePaid = caseData.paymentRecords
+        .filter(r => r.phaseId === phase.id)
+        .reduce((s, r) => s + r.amount, 0);
+      let status: PhaseStatus = 'pending';
+      if (phasePaid >= phase.amount) status = 'paid';
+      else if (phasePaid > 0) status = 'in_progress';
+      map[phase.id] = { status, paid: phasePaid };
+    });
+    return map;
+  }, [caseData?.feePhases, caseData?.paymentRecords]);
+
+  const filteredPaymentRecords = useMemo(() => {
+    if (!caseData) return [];
+    if (!paymentFilterPhase) return caseData.paymentRecords;
+    if (paymentFilterPhase === '__none__') {
+      return caseData.paymentRecords.filter(r => !r.phaseId);
+    }
+    return caseData.paymentRecords.filter(r => r.phaseId === paymentFilterPhase);
+  }, [caseData?.paymentRecords, paymentFilterPhase]);
+
   const getPhasePending = (phaseId: string): number => {
     if (!caseData) return 0;
     const phase = caseData.feePhases.find((p) => p.id === phaseId);
@@ -666,6 +711,17 @@ export default function CaseDetail() {
                 {tab.label}
               </button>
             ))}
+            {isLawyer && activeTab === 'payments' && (
+              <div className="ml-auto flex items-center pr-4">
+                <button
+                  onClick={() => window.open(caseApi.exportFinance(id!))}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm text-primary-600 hover:bg-primary-50 border border-primary-200 transition-colors"
+                >
+                  <Download className="w-4 h-4" />
+                  导出台账
+                </button>
+              </div>
+            )}
           </div>
 
           <div className="p-6">
@@ -1229,9 +1285,8 @@ export default function CaseDetail() {
                   ) : (
                     <div className="space-y-3">
                       {caseData.feePhases.map((phase) => {
-                        const phasePaid = caseData.paymentRecords
-                          .filter((r) => r.phaseId === phase.id)
-                          .reduce((s, r) => s + r.amount, 0);
+                        const psInfo = phaseStatusMap[phase.id] || { status: 'pending' as PhaseStatus, paid: 0 };
+                        const phasePaid = psInfo.paid;
                         const phaseProgress = phase.amount > 0 ? Math.min((phasePaid / phase.amount) * 100, 100) : 0;
                         const phaseHasPayments = hasPaymentsForPhase(phase.id);
                         return (
@@ -1243,11 +1298,11 @@ export default function CaseDetail() {
                               <div className="flex-1 min-w-0">
                                 <div className="flex flex-wrap items-center gap-2 mb-1">
                                   <h4 className="font-semibold text-gray-900">{phase.name}</h4>
-                                  <StatusBadge type="phase" status={phase.status} />
+                                  <StatusBadge type="phase" status={psInfo.status} />
                                 </div>
                                 <div className="flex flex-wrap items-center gap-4 text-sm text-gray-500">
                                   <span className="font-semibold text-primary-700">
-                                    {formatCurrency(phase.amount)}
+                                    ¥{phasePaid.toLocaleString()} / ¥{phase.amount.toLocaleString()}
                                   </span>
                                   {phase.deadline && (
                                     <span className="flex items-center gap-1">
@@ -1255,7 +1310,7 @@ export default function CaseDetail() {
                                       {formatDate(phase.deadline)}
                                     </span>
                                   )}
-                                  {phase.status === 'paid' && phase.paidAt && (
+                                  {psInfo.status === 'paid' && phase.paidAt && (
                                     <span className="flex items-center gap-1 text-green-600">
                                       <CheckCircle className="w-3.5 h-3.5" />
                                       支付于 {formatDate(phase.paidAt)}
@@ -1313,9 +1368,9 @@ export default function CaseDetail() {
                               <div
                                 className={cn(
                                   'h-full rounded-full transition-all duration-500',
-                                  phase.status === 'paid'
+                                  psInfo.status === 'paid'
                                     ? 'bg-green-500'
-                                    : phase.status === 'in_progress'
+                                    : psInfo.status === 'in_progress'
                                     ? 'bg-amber-500'
                                     : 'bg-gray-300'
                                 )}
@@ -1459,10 +1514,52 @@ export default function CaseDetail() {
                 )}
 
                 <div>
-                  <h3 className="font-semibold text-gray-900 mb-4">
-                    收款记录 ({caseData.paymentRecords.length})
-                  </h3>
-                  {caseData.paymentRecords.length === 0 ? (
+                  <div className="flex items-center justify-between mb-4">
+                    <h3 className="font-semibold text-gray-900">
+                      收款记录 ({filteredPaymentRecords.length})
+                    </h3>
+                  </div>
+                  <div className="flex flex-wrap gap-2 mb-4">
+                    <button
+                      onClick={() => setPaymentFilterPhase('')}
+                      className={cn(
+                        'px-3 py-1.5 rounded-lg text-sm font-medium transition-colors',
+                        !paymentFilterPhase
+                          ? 'bg-primary-600 text-white'
+                          : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                      )}
+                    >
+                      全部
+                    </button>
+                    {caseData.feePhases.map((phase) => (
+                      <button
+                        key={phase.id}
+                        onClick={() => setPaymentFilterPhase(phase.id)}
+                        className={cn(
+                          'px-3 py-1.5 rounded-lg text-sm font-medium transition-colors',
+                          paymentFilterPhase === phase.id
+                            ? 'bg-primary-600 text-white'
+                            : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                        )}
+                      >
+                        {phase.name}
+                      </button>
+                    ))}
+                    {caseData.paymentRecords.some(r => !r.phaseId) && (
+                      <button
+                        onClick={() => setPaymentFilterPhase('__none__')}
+                        className={cn(
+                          'px-3 py-1.5 rounded-lg text-sm font-medium transition-colors',
+                          paymentFilterPhase === '__none__'
+                            ? 'bg-primary-600 text-white'
+                            : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                        )}
+                      >
+                        其他
+                      </button>
+                    )}
+                  </div>
+                  {filteredPaymentRecords.length === 0 ? (
                     <div className="text-center py-8 bg-gray-50 rounded-xl">
                       <DollarSign className="w-10 h-10 text-gray-300 mx-auto mb-2" />
                       <p className="text-gray-500">暂无收款记录</p>
@@ -1487,7 +1584,7 @@ export default function CaseDetail() {
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-gray-100">
-                          {caseData.paymentRecords.map((record) => {
+                          {filteredPaymentRecords.map((record) => {
                             const phase = record.phaseId ? getPhaseById(record.phaseId) : null;
                             return (
                               <tr key={record.id} className="hover:bg-gray-50 transition-colors">

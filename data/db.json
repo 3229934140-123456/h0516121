@@ -144,11 +144,11 @@
       "feeType": "hourly",
       "feeAmount": 700,
       "bio": "执业5年，专注于婚姻家庭和商业合同领域，办案认真负责。",
-      "verified": true,
+      "verified": false,
       "verificationStatus": "pending",
       "rating": 5,
       "yearsOfExperience": 5,
-      "licenseImage": "/uploads/license_chenwenbo_new.jpg"
+      "licenseImage": "/uploads/license_chenwenbo.jpg"
     }
   ],
   "clientProfiles": [
@@ -225,7 +225,7 @@
           "phaseId": "phase_1",
           "amount": 5000,
           "paidAt": "2026-06-12",
-          "remark": "前期咨询费"
+          "remark": "前期咨询费全额收取"
         }
       ],
       "feePhases": [
@@ -304,7 +304,7 @@
         }
       ],
       "createdAt": "2026-06-10T12:00:00Z",
-      "updatedAt": "2026-06-17T10:56:45.159Z"
+      "updatedAt": "2026-06-15T09:00:00Z"
     },
     {
       "id": "case_2",
@@ -314,20 +314,36 @@
       "description": "刘先生被公司无故辞退，要求支付经济赔偿金及未发工资。",
       "status": "consulting",
       "totalFee": 20000,
-      "paymentStatus": "unpaid",
-      "paymentRecords": [],
+      "paymentStatus": "partial",
+      "paymentRecords": [
+        {
+          "id": "pay_2",
+          "phaseId": "phase_5",
+          "amount": 3000,
+          "paidAt": "2026-06-16",
+          "remark": "前期咨询费"
+        },
+        {
+          "id": "pay_3",
+          "phaseId": "phase_6",
+          "amount": 2000,
+          "paidAt": "2026-06-17",
+          "remark": "立案费首笔"
+        }
+      ],
       "feePhases": [
         {
           "id": "phase_5",
           "name": "前期咨询费",
           "amount": 3000,
-          "status": "pending"
+          "status": "paid",
+          "paidAt": "2026-06-16"
         },
         {
           "id": "phase_6",
           "name": "立案费",
           "amount": 5000,
-          "status": "pending"
+          "status": "in_progress"
         },
         {
           "id": "phase_7",
@@ -346,7 +362,7 @@
       "nodes": [],
       "consultationRecords": [],
       "createdAt": "2026-06-16T14:00:00Z",
-      "updatedAt": "2026-06-16T14:00:00Z"
+      "updatedAt": "2026-06-17T10:00:00Z"
     }
   ],
   "verificationHistory": [
@@ -383,22 +399,6 @@
       "action": "submit",
       "timestamp": "2026-06-15T16:00:00Z",
       "licenseImage": "/uploads/license_chenwenbo.jpg"
-    },
-    {
-      "lawyerUserId": "u_lawyer_4",
-      "action": "approve",
-      "handledBy": "u_admin_1",
-      "handledByName": "系统管理员",
-      "timestamp": "2026-06-17T10:56:17.360Z",
-      "licenseImage": "/uploads/license_chenwenbo.jpg",
-      "id": "vh_3e18639f"
-    },
-    {
-      "lawyerUserId": "u_lawyer_4",
-      "action": "submit",
-      "timestamp": "2026-06-17T10:56:44.846Z",
-      "licenseImage": "/uploads/license_chenwenbo_new.jpg",
-      "id": "vh_2dbb4d3e"
     }
   ]
 }

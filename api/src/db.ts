@@ -19,6 +19,7 @@ import type {
   PhaseStatus,
   VerificationHistoryRecord,
 } from '../../shared/types.js';
+import { PHASE_STATUS_LABELS } from '../../shared/types.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -269,7 +270,7 @@ function seedDatabase() {
       phaseId: 'phase_1',
       amount: 5000,
       paidAt: '2026-06-12',
-      remark: '前期咨询费',
+      remark: '前期咨询费全额收取',
     },
   ];
 
@@ -330,13 +331,14 @@ function seedDatabase() {
       id: 'phase_5',
       name: '前期咨询费',
       amount: 3000,
-      status: 'pending',
+      status: 'paid',
+      paidAt: '2026-06-16',
     },
     {
       id: 'phase_6',
       name: '立案费',
       amount: 5000,
-      status: 'pending',
+      status: 'in_progress',
     },
     {
       id: 'phase_7',
@@ -385,14 +387,29 @@ function seedDatabase() {
       description: '刘先生被公司无故辞退，要求支付经济赔偿金及未发工资。',
       status: 'consulting',
       totalFee: 20000,
-      paymentStatus: 'unpaid',
-      paymentRecords: [],
+      paymentStatus: 'partial',
+      paymentRecords: [
+        {
+          id: 'pay_2',
+          phaseId: 'phase_5',
+          amount: 3000,
+          paidAt: '2026-06-16',
+          remark: '前期咨询费',
+        },
+        {
+          id: 'pay_3',
+          phaseId: 'phase_6',
+          amount: 2000,
+          paidAt: '2026-06-17',
+          remark: '立案费首笔',
+        },
+      ],
       feePhases: feePhasesCase2,
       materials: [],
       nodes: [],
       consultationRecords: [],
       createdAt: '2026-06-16T14:00:00Z',
-      updatedAt: '2026-06-16T14:00:00Z',
+      updatedAt: '2026-06-17T10:00:00Z',
     },
   ];
 
@@ -675,16 +692,39 @@ function recalculateCaseFee(caseId: string): void {
   const c = db.legalCases.find((x) => x.id === caseId);
   if (!c) return;
 
+  for (const phase of c.feePhases) {
+    const phasePaid = c.paymentRecords
+      .filter((r) => r.phaseId === phase.id)
+      .reduce((s, r) => s + r.amount, 0);
+
+    if (phasePaid <= 0) {
+      phase.status = 'pending';
+      phase.paidAt = undefined;
+    } else if (phasePaid < phase.amount) {
+      phase.status = 'in_progress';
+    } else {
+      phase.status = 'paid';
+      const lastPayment = c.paymentRecords
+        .filter((r) => r.phaseId === phase.id)
+        .sort((a, b) => (b.paidAt || '').localeCompare(a.paidAt || ''))[0];
+      phase.paidAt = lastPayment?.paidAt;
+    }
+  }
+
   const totalFee = c.feePhases.reduce((s, p) => s + p.amount, 0);
   const totalPaid = c.paymentRecords.reduce((s, r) => s + r.amount, 0);
 
+  const allPaid = c.feePhases.length > 0 && c.feePhases.every((p) => p.status === 'paid');
+  const hasPartial = c.feePhases.some((p) => p.status === 'in_progress');
+  const hasAnyPayment = totalPaid > 0;
+
   let paymentStatus: 'unpaid' | 'partial' | 'paid' = 'unpaid';
-  if (totalPaid === 0) {
-    paymentStatus = 'unpaid';
-  } else if (totalPaid >= totalFee) {
+  if (allPaid) {
     paymentStatus = 'paid';
-  } else {
+  } else if (hasPartial || hasAnyPayment) {
     paymentStatus = 'partial';
+  } else {
+    paymentStatus = 'unpaid';
   }
 
   c.totalFee = totalFee;
@@ -738,6 +778,15 @@ export function updateFeePhase(caseId: string, phaseId: string, updates: Partial
 
   const idx = c.feePhases.findIndex((p) => p.id === phaseId);
   if (idx === -1) return undefined;
+
+  if (updates.amount !== undefined && updates.amount < c.feePhases[idx].amount) {
+    const phasePaid = c.paymentRecords
+      .filter((r) => r.phaseId === phaseId)
+      .reduce((s, r) => s + r.amount, 0);
+    if (phasePaid > updates.amount) {
+      throw new Error(`该阶段已收款 ¥${phasePaid}，新金额不能低于已收金额`);
+    }
+  }
 
   c.feePhases[idx] = { ...c.feePhases[idx], ...updates };
   recalculateCaseFee(caseId);
@@ -877,4 +926,36 @@ export function verifyLawyer(
 
 export function newId(prefix = ''): string {
   return prefix ? `${prefix}_${uuidv4().slice(0, 8)}` : uuidv4();
+}
+
+export function exportCaseFinance(caseId: string): string {
+  const c = getCaseById(caseId);
+  if (!c) throw new Error('案件不存在');
+
+  const lawyerName = c.lawyerName || findUserById(c.lawyerId)?.name || '';
+  const clientName = c.clientName || findUserById(c.clientId)?.name || '';
+
+  let csv = '\uFEFF';
+  csv += `案件名,当事人,律师,阶段,阶段金额,阶段状态,收款金额,收款日期,收款备注\n`;
+
+  for (const phase of c.feePhases) {
+    const phasePayments = c.paymentRecords.filter((r) => r.phaseId === phase.id);
+    if (phasePayments.length === 0) {
+      csv += `"${c.title}","${clientName}","${lawyerName}","${phase.name}",${phase.amount},${PHASE_STATUS_LABELS[phase.status]},,,\n`;
+    } else {
+      for (const payment of phasePayments) {
+        csv += `"${c.title}","${clientName}","${lawyerName}","${phase.name}",${phase.amount},${PHASE_STATUS_LABELS[phase.status]},${payment.amount},${payment.paidAt || ''},${payment.remark || ''}\n`;
+      }
+    }
+  }
+
+  const unphasedPayments = c.paymentRecords.filter((r) => !r.phaseId);
+  for (const payment of unphasedPayments) {
+    csv += `"${c.title}","${clientName}","${lawyerName}","(未关联阶段)",,,${payment.amount},${payment.paidAt || ''},${payment.remark || ''}\n`;
+  }
+
+  const totalPaid = c.paymentRecords.reduce((s, r) => s + r.amount, 0);
+  csv += `\n汇总,,,,"总额=${c.totalFee}","已收=${totalPaid}","待收=${c.totalFee - totalPaid}"\n`;
+
+  return csv;
 }

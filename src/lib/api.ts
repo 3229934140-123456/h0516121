@@ -100,6 +100,7 @@ export const caseApi = {
     request<LegalCase>(`/cases/${id}/payment`, { method: 'PUT', body: JSON.stringify(data) }),
   addRecord: (id: string, data: { content: string }) =>
     request<LegalCase>(`/cases/${id}/records`, { method: 'POST', body: JSON.stringify(data) }),
+  exportFinance: (caseId: string) => `${BASE_URL}/cases/${caseId}/export-finance`,
 };
 
 export const adminApi = {
@@ -113,6 +114,13 @@ export const adminApi = {
   getVerificationHistory: () => request<VerificationHistoryRecord[]>('/admin/verification-history'),
   getLawyerVerificationHistory: (lawyerUserId: string) =>
     request<VerificationHistoryRecord[]>(`/admin/verification-history/${lawyerUserId}`),
+  getDashboardStats: () => request<{
+    pendingVerifications: number;
+    totalLawyers: number;
+    verifiedLawyers: number;
+    rejectedLawyers: number;
+    recentHistory: VerificationHistoryRecord[];
+  }>('/admin/dashboard-stats'),
 };
 
 export const uploadApi = {

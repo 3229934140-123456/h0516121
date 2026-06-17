@@ -18,6 +18,7 @@ import {
   addFeePhase,
   updateFeePhase,
   deleteFeePhase,
+  exportCaseFinance,
 } from '../db.js';
 import type {
   LegalCase,
@@ -81,6 +82,17 @@ router.get('/:id', authMiddleware, (req: AuthRequest, res) => {
     return;
   }
   res.json(c);
+});
+
+router.get('/:id/export-finance', authMiddleware, requireRole('lawyer'), (req: AuthRequest, res) => {
+  try {
+    const csv = exportCaseFinance(req.params.id);
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename=case-${req.params.id}-finance.csv`);
+    res.send(csv);
+  } catch (err) {
+    res.status(404).json({ error: (err as Error).message });
+  }
 });
 
 router.post('/', authMiddleware, (req: AuthRequest, res) => {
