@@ -199,6 +199,10 @@ router.post('/:id/phases', authMiddleware, requireRole('lawyer'), (req: AuthRequ
     res.status(400).json({ error: '阶段名称和金额不能为空' });
     return;
   }
+  if (typeof data.amount !== 'number' || isNaN(data.amount) || data.amount <= 0) {
+    res.status(400).json({ error: '阶段金额必须大于0' });
+    return;
+  }
   const phase: FeePhase = {
     id: newId('phase'),
     name: data.name,
@@ -207,14 +211,12 @@ router.post('/:id/phases', authMiddleware, requireRole('lawyer'), (req: AuthRequ
     status: 'pending',
     remark: data.remark,
   };
-  const updated = addFeePhase(req.params.id, phase);
-  const totalFee = updated!.feePhases.reduce((s, p) => s + p.amount, 0);
-  const totalPaid = updated!.paymentRecords.reduce((s, r) => s + r.amount, 0);
-  let paymentStatus: 'unpaid' | 'partial' | 'paid' = 'unpaid';
-  if (totalPaid > 0 && totalPaid < totalFee) paymentStatus = 'partial';
-  else if (totalPaid >= totalFee) paymentStatus = 'paid';
-  const finalCase = updateCase(req.params.id, { totalFee, paymentStatus });
-  res.status(201).json(finalCase);
+  try {
+    const updated = addFeePhase(req.params.id, phase);
+    res.status(201).json(updated);
+  } catch (err) {
+    res.status(400).json({ error: (err as Error).message });
+  }
 });
 
 router.put('/:id/phases/:phaseId', authMiddleware, requireRole('lawyer'), (req: AuthRequest, res) => {
@@ -223,18 +225,22 @@ router.put('/:id/phases/:phaseId', authMiddleware, requireRole('lawyer'), (req: 
     res.status(403).json({ error: '无权操作' });
     return;
   }
-  const updated = updateFeePhase(req.params.id, req.params.phaseId, req.body);
-  if (!updated) {
-    res.status(404).json({ error: '阶段不存在' });
-    return;
+  if (req.body.amount !== undefined) {
+    if (typeof req.body.amount !== 'number' || isNaN(req.body.amount) || req.body.amount <= 0) {
+      res.status(400).json({ error: '阶段金额必须大于0' });
+      return;
+    }
   }
-  const totalFee = updated.feePhases.reduce((s, p) => s + p.amount, 0);
-  const totalPaid = updated.paymentRecords.reduce((s, r) => s + r.amount, 0);
-  let paymentStatus: 'unpaid' | 'partial' | 'paid' = 'unpaid';
-  if (totalPaid > 0 && totalPaid < totalFee) paymentStatus = 'partial';
-  else if (totalPaid >= totalFee) paymentStatus = 'paid';
-  const finalCase = updateCase(req.params.id, { totalFee, paymentStatus });
-  res.json(finalCase);
+  try {
+    const updated = updateFeePhase(req.params.id, req.params.phaseId, req.body);
+    if (!updated) {
+      res.status(404).json({ error: '阶段不存在' });
+      return;
+    }
+    res.json(updated);
+  } catch (err) {
+    res.status(400).json({ error: (err as Error).message });
+  }
 });
 
 router.delete('/:id/phases/:phaseId', authMiddleware, requireRole('lawyer'), (req: AuthRequest, res) => {
@@ -243,18 +249,16 @@ router.delete('/:id/phases/:phaseId', authMiddleware, requireRole('lawyer'), (re
     res.status(403).json({ error: '无权操作' });
     return;
   }
-  const updated = deleteFeePhase(req.params.id, req.params.phaseId);
-  if (!updated) {
-    res.status(404).json({ error: '阶段不存在' });
-    return;
+  try {
+    const updated = deleteFeePhase(req.params.id, req.params.phaseId);
+    if (!updated) {
+      res.status(404).json({ error: '阶段不存在' });
+      return;
+    }
+    res.json(updated);
+  } catch (err) {
+    res.status(400).json({ error: (err as Error).message });
   }
-  const totalFee = updated.feePhases.reduce((s, p) => s + p.amount, 0);
-  const totalPaid = updated.paymentRecords.reduce((s, r) => s + r.amount, 0);
-  let paymentStatus: 'unpaid' | 'partial' | 'paid' = 'unpaid';
-  if (totalPaid > 0 && totalPaid < totalFee) paymentStatus = 'partial';
-  else if (totalPaid >= totalFee) paymentStatus = 'paid';
-  const finalCase = updateCase(req.params.id, { totalFee, paymentStatus });
-  res.json(finalCase);
 });
 
 router.post('/:id/payments', authMiddleware, requireRole('lawyer'), (req: AuthRequest, res) => {
@@ -264,8 +268,8 @@ router.post('/:id/payments', authMiddleware, requireRole('lawyer'), (req: AuthRe
     return;
   }
   const data = req.body as Partial<PaymentRecord>;
-  if (!data.amount || typeof data.amount !== 'number' || data.amount <= 0) {
-    res.status(400).json({ error: '收款金额必须为大于0的数字' });
+  if (data.amount === undefined || typeof data.amount !== 'number' || isNaN(data.amount) || data.amount <= 0) {
+    res.status(400).json({ error: '收款金额必须为大于0的有效数字' });
     return;
   }
   if (data.phaseId) {
@@ -279,6 +283,13 @@ router.post('/:id/payments', authMiddleware, requireRole('lawyer'), (req: AuthRe
       .reduce((s, r) => s + r.amount, 0);
     if (phasePaid + data.amount > phase.amount) {
       res.status(400).json({ error: `收款金额超出阶段额度，阶段金额：${phase.amount}，已收：${phasePaid}，本次：${data.amount}` });
+      return;
+    }
+  } else {
+    const totalPaid = c.paymentRecords.reduce((s, r) => s + r.amount, 0);
+    const totalRemaining = c.totalFee - totalPaid;
+    if (data.amount > totalRemaining) {
+      res.status(400).json({ error: `收款金额超出总待收金额，总费用：${c.totalFee}，已收：${totalPaid}，待收：${totalRemaining}，本次：${data.amount}` });
       return;
     }
   }

@@ -1,7 +1,13 @@
 import { Router } from 'express';
 import type { AuthRequest } from '../middleware/auth.js';
 import { authMiddleware, requireRole } from '../middleware/auth.js';
-import { getPendingVerifications, verifyLawyer } from '../db.js';
+import {
+  getPendingVerifications,
+  verifyLawyer,
+  getAllVerificationHistory,
+  getVerificationHistoryByLawyer,
+  findUserById,
+} from '../db.js';
 
 const router = Router();
 
@@ -17,12 +23,31 @@ router.put('/verify/:userId', authMiddleware, requireRole('admin'), (req: AuthRe
     res.status(400).json({ error: 'action 必须为 approve 或 reject' });
     return;
   }
-  const profile = verifyLawyer(userId, action, reason);
+
+  const adminUser = req.userId ? findUserById(req.userId) : null;
+  const profile = verifyLawyer(
+    userId,
+    action,
+    reason,
+    req.userId,
+    adminUser?.name
+  );
   if (!profile) {
     res.status(404).json({ error: '律师档案不存在' });
     return;
   }
   res.json(profile);
+});
+
+router.get('/verification-history', authMiddleware, requireRole('admin'), (_req: AuthRequest, res) => {
+  const history = getAllVerificationHistory(100);
+  res.json(history);
+});
+
+router.get('/verification-history/:lawyerUserId', authMiddleware, requireRole('admin'), (req: AuthRequest, res) => {
+  const { lawyerUserId } = req.params;
+  const history = getVerificationHistoryByLawyer(lawyerUserId);
+  res.json(history);
 });
 
 export default router;

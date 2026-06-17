@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Scale, User, LogOut, Menu, X, ChevronDown } from 'lucide-react';
+import { Scale, User, LogOut, Menu, X, ChevronDown, Shield, LayoutDashboard, Calendar, Briefcase } from 'lucide-react';
 import { useAuthStore } from '@/store/useAuthStore';
 import { cn } from '@/lib/utils';
 
@@ -10,9 +10,14 @@ export default function Navbar() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
 
+  const isAdmin = user?.role === 'admin';
+  const isLawyer = user?.role === 'lawyer';
+  const isClient = user?.role === 'client';
+
   const handleLogout = () => {
     logout();
     setUserMenuOpen(false);
+    setMobileMenuOpen(false);
     navigate('/');
   };
 
@@ -38,18 +43,47 @@ export default function Navbar() {
             >
               首页
             </Link>
-            <Link
-              to="/lawyers"
-              className="text-sm font-medium text-white/90 hover:text-gold-400 transition-colors duration-200"
-            >
-              找律师
-            </Link>
-            <Link
-              to="/about"
-              className="text-sm font-medium text-white/90 hover:text-gold-400 transition-colors duration-200"
-            >
-              关于我们
-            </Link>
+            {!isAdmin && (
+              <Link
+                to="/lawyers"
+                className="text-sm font-medium text-white/90 hover:text-gold-400 transition-colors duration-200"
+              >
+                找律师
+              </Link>
+            )}
+            {isAdmin && (
+              <Link
+                to="/admin/verifications"
+                className="text-sm font-medium text-white/90 hover:text-gold-400 transition-colors duration-200 flex items-center gap-1"
+              >
+                <Shield className="w-4 h-4" />
+                核验管理
+              </Link>
+            )}
+            {user && !isAdmin && (
+              <>
+                <Link
+                  to="/appointments"
+                  className="text-sm font-medium text-white/90 hover:text-gold-400 transition-colors duration-200"
+                >
+                  我的预约
+                </Link>
+                <Link
+                  to="/cases"
+                  className="text-sm font-medium text-white/90 hover:text-gold-400 transition-colors duration-200"
+                >
+                  我的案件
+                </Link>
+              </>
+            )}
+            {!isAdmin && (
+              <Link
+                to="/about"
+                className="text-sm font-medium text-white/90 hover:text-gold-400 transition-colors duration-200"
+              >
+                关于我们
+              </Link>
+            )}
           </div>
 
           <div className="hidden md:flex items-center gap-3">
@@ -63,10 +97,19 @@ export default function Navbar() {
                     <img src={user.avatar} alt={user.name} className="w-8 h-8 rounded-full object-cover border-2 border-gold-400" />
                   ) : (
                     <div className="w-8 h-8 rounded-full bg-gradient-to-br from-gold-400 to-gold-600 flex items-center justify-center">
-                      <User className="w-4 h-4 text-primary-800" />
+                      {isAdmin ? (
+                        <Shield className="w-4 h-4 text-primary-800" />
+                      ) : (
+                        <User className="w-4 h-4 text-primary-800" />
+                      )}
                     </div>
                   )}
                   <span className="text-sm font-medium text-white">{user.name}</span>
+                  {isAdmin && (
+                    <span className="px-2 py-0.5 text-xs font-medium bg-gold-500 text-primary-900 rounded-full">
+                      管理员
+                    </span>
+                  )}
                   <ChevronDown className={cn("w-4 h-4 text-gold-400 transition-transform duration-200", userMenuOpen && "rotate-180")} />
                 </button>
 
@@ -75,15 +118,51 @@ export default function Navbar() {
                     <div className="px-4 py-3 border-b border-gray-100">
                       <p className="text-sm font-semibold text-gray-900">{user.name}</p>
                       <p className="text-xs text-gray-500">{user.phone}</p>
+                      {isAdmin && (
+                        <span className="inline-flex items-center gap-1 mt-1 px-2 py-0.5 text-xs font-medium bg-amber-50 text-amber-700 rounded-full">
+                          <Shield className="w-3 h-3" />
+                          系统管理员
+                        </span>
+                      )}
                     </div>
                     <Link
                       to="/dashboard"
                       onClick={() => setUserMenuOpen(false)}
                       className="flex items-center gap-2 px-4 py-2.5 text-sm text-gray-700 hover:bg-primary-50 hover:text-primary-700 transition-colors"
                     >
-                      <User className="w-4 h-4" />
-                      个人中心
+                      <LayoutDashboard className="w-4 h-4" />
+                      {isAdmin ? '管理控制台' : '个人中心'}
                     </Link>
+                    {isAdmin && (
+                      <Link
+                        to="/admin/verifications"
+                        onClick={() => setUserMenuOpen(false)}
+                        className="flex items-center gap-2 px-4 py-2.5 text-sm text-gray-700 hover:bg-primary-50 hover:text-primary-700 transition-colors"
+                      >
+                        <Shield className="w-4 h-4" />
+                        核验管理
+                      </Link>
+                    )}
+                    {!isAdmin && (
+                      <>
+                        <Link
+                          to="/appointments"
+                          onClick={() => setUserMenuOpen(false)}
+                          className="flex items-center gap-2 px-4 py-2.5 text-sm text-gray-700 hover:bg-primary-50 hover:text-primary-700 transition-colors"
+                        >
+                          <Calendar className="w-4 h-4" />
+                          我的预约
+                        </Link>
+                        <Link
+                          to="/cases"
+                          onClick={() => setUserMenuOpen(false)}
+                          className="flex items-center gap-2 px-4 py-2.5 text-sm text-gray-700 hover:bg-primary-50 hover:text-primary-700 transition-colors"
+                        >
+                          <Briefcase className="w-4 h-4" />
+                          我的案件
+                        </Link>
+                      </>
+                    )}
                     <button
                       onClick={handleLogout}
                       className="flex items-center gap-2 w-full px-4 py-2.5 text-sm text-red-600 hover:bg-red-50 transition-colors"
@@ -121,29 +200,61 @@ export default function Navbar() {
             <Link to="/" onClick={() => setMobileMenuOpen(false)} className="block px-4 py-2.5 text-sm text-white/90 hover:bg-white/10 rounded-lg">
               首页
             </Link>
-            <Link to="/lawyers" onClick={() => setMobileMenuOpen(false)} className="block px-4 py-2.5 text-sm text-white/90 hover:bg-white/10 rounded-lg">
-              找律师
-            </Link>
-            <Link to="/about" onClick={() => setMobileMenuOpen(false)} className="block px-4 py-2.5 text-sm text-white/90 hover:bg-white/10 rounded-lg">
-              关于我们
-            </Link>
+            {!isAdmin && (
+              <Link to="/lawyers" onClick={() => setMobileMenuOpen(false)} className="block px-4 py-2.5 text-sm text-white/90 hover:bg-white/10 rounded-lg">
+                找律师
+              </Link>
+            )}
+            {isAdmin && (
+              <Link to="/admin/verifications" onClick={() => setMobileMenuOpen(false)} className="block px-4 py-2.5 text-sm text-white/90 hover:bg-white/10 rounded-lg flex items-center gap-2">
+                <Shield className="w-4 h-4" />
+                核验管理
+              </Link>
+            )}
+            {user && !isAdmin && (
+              <>
+                <Link to="/appointments" onClick={() => setMobileMenuOpen(false)} className="block px-4 py-2.5 text-sm text-white/90 hover:bg-white/10 rounded-lg">
+                  我的预约
+                </Link>
+                <Link to="/cases" onClick={() => setMobileMenuOpen(false)} className="block px-4 py-2.5 text-sm text-white/90 hover:bg-white/10 rounded-lg">
+                  我的案件
+                </Link>
+              </>
+            )}
+            {!isAdmin && (
+              <Link to="/about" onClick={() => setMobileMenuOpen(false)} className="block px-4 py-2.5 text-sm text-white/90 hover:bg-white/10 rounded-lg">
+                关于我们
+              </Link>
+            )}
             <div className="pt-3 border-t border-primary-600 space-y-2">
               {user ? (
                 <>
                   <div className="px-4 py-2">
-                    <p className="text-sm font-medium text-white">{user.name}</p>
+                    <p className="text-sm font-medium text-white flex items-center gap-2">
+                      {user.name}
+                      {isAdmin && (
+                        <span className="px-2 py-0.5 text-xs font-medium bg-gold-500 text-primary-900 rounded-full">
+                          管理员
+                        </span>
+                      )}
+                    </p>
                     <p className="text-xs text-white/60">{user.phone}</p>
                   </div>
-                  <Link to="/dashboard" onClick={() => setMobileMenuOpen(false)} className="block px-4 py-2.5 text-sm text-white/90 hover:bg-white/10 rounded-lg">
-                    个人中心
+                  <Link to="/dashboard" onClick={() => setMobileMenuOpen(false)} className="block px-4 py-2.5 text-sm text-white/90 hover:bg-white/10 rounded-lg flex items-center gap-2">
+                    <LayoutDashboard className="w-4 h-4" />
+                    {isAdmin ? '管理控制台' : '个人中心'}
                   </Link>
+                  {isAdmin && (
+                    <Link to="/admin/verifications" onClick={() => setMobileMenuOpen(false)} className="block px-4 py-2.5 text-sm text-white/90 hover:bg-white/10 rounded-lg flex items-center gap-2">
+                      <Shield className="w-4 h-4" />
+                      核验管理
+                    </Link>
+                  )}
                   <button
-                    onClick={() => {
-                      handleLogout();
-                      setMobileMenuOpen(false);
-                    }}
-                    className="block w-full text-left px-4 py-2.5 text-sm text-red-400 hover:bg-red-500/10 rounded-lg"
+                    onClick={handleLogout}
+                    className="block w-full text-left px-4 py-2.5 text-sm text-red-400 hover:bg-red-500/10 rounded-lg flex items-center gap-2"
                   >
+                    <LogOut className="w-4 h-4" />
                     退出登录
                   </button>
                 </>

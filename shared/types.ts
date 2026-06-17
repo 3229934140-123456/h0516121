@@ -96,6 +96,17 @@ export interface FeePhase {
   remark?: string;
 }
 
+export interface VerificationHistoryRecord {
+  id: string;
+  lawyerUserId: string;
+  action: 'submit' | 'approve' | 'reject';
+  handledBy?: string;
+  handledByName?: string;
+  timestamp: string;
+  rejectionReason?: string;
+  licenseImage?: string;
+}
+
 export interface PaymentRecord {
   id: string;
   phaseId?: string;

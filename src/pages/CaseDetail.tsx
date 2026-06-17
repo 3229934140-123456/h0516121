@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import {
   ArrowLeft,
@@ -21,6 +21,7 @@ import {
   Briefcase,
   AlertTriangle,
   CalendarDays,
+  Info,
 } from 'lucide-react';
 import { caseApi, uploadApi } from '@/lib/api';
 import { useAuthStore } from '@/store/useAuthStore';
@@ -114,11 +115,16 @@ export default function CaseDetail() {
   const [phaseAmount, setPhaseAmount] = useState('');
   const [phaseDeadline, setPhaseDeadline] = useState('');
   const [phaseRemark, setPhaseRemark] = useState('');
+  const [phaseAmountError, setPhaseAmountError] = useState<string | null>(null);
 
   const [editingFee, setEditingFee] = useState(false);
   const [totalFee, setTotalFee] = useState('');
   const [editingPaymentStatus, setEditingPaymentStatus] = useState(false);
   const [paymentStatus, setPaymentStatus] = useState<PaymentStatus>('unpaid');
+
+  const [paymentAmountError, setPaymentAmountError] = useState<string | null>(null);
+
+  const [confirmDeletePhaseId, setConfirmDeletePhaseId] = useState<string | null>(null);
 
   const [uploading, setUploading] = useState(false);
 
@@ -145,6 +151,12 @@ export default function CaseDetail() {
   useEffect(() => {
     fetchCase();
   }, [id]);
+
+  useEffect(() => {
+    if (showPaymentForm && paymentAmount) {
+      handlePaymentAmountChange(paymentAmount);
+    }
+  }, [paymentPhaseId, showPaymentForm]);
 
   const showToast = (type: 'success' | 'error', text: string) => {
     setMessage({ type, text });
@@ -213,6 +225,7 @@ export default function CaseDetail() {
     setPaymentDate('');
     setPaymentRemark('');
     setPaymentPhaseId('');
+    setPaymentAmountError(null);
     setShowPaymentForm(false);
   };
 
@@ -221,37 +234,51 @@ export default function CaseDetail() {
     setPaymentDate(getTodayDateStr());
     setPaymentRemark('');
     setPaymentPhaseId(phaseId || '');
+    setPaymentAmountError(null);
     setShowPaymentForm(true);
+  };
+
+  const handlePaymentAmountChange = (value: string) => {
+    setPaymentAmount(value);
+    const validation = validateAmount(value);
+    if (!validation.valid) {
+      setPaymentAmountError(validation.error);
+      return;
+    }
+    if (paymentPhaseId) {
+      const phasePending = getPhasePending(paymentPhaseId);
+      if (validation.num > phasePending) {
+        setPaymentAmountError(`收款金额超出阶段限额，该阶段待收 ${formatCurrency(phasePending)}`);
+        return;
+      }
+    } else if (validation.num > totalPending && totalPending > 0) {
+      setPaymentAmountError(`收款金额超出待收总额，总待收 ${formatCurrency(totalPending)}`);
+      return;
+    }
+    setPaymentAmountError(null);
   };
 
   const handleSubmitPayment = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!id || !paymentAmount) return;
+    if (!id) return;
 
-    const amount = Number(paymentAmount);
-    if (amount <= 0 || isNaN(amount)) {
-      showToast('error', '收款金额必须大于0');
+    const validation = validateAmount(paymentAmount);
+    if (!validation.valid) {
+      setPaymentAmountError(validation.error);
       return;
     }
 
-    if (paymentPhaseId && caseData) {
-      const phase = caseData.feePhases.find((p) => p.id === paymentPhaseId);
-      if (!phase) {
-        showToast('error', '所选阶段不存在');
-        return;
-      }
-      const phasePaid = caseData.paymentRecords
-        .filter((r) => r.phaseId === paymentPhaseId)
-        .reduce((s, r) => s + r.amount, 0);
-      if (phasePaid + amount > phase.amount) {
-        showToast('error', `收款金额超出阶段限额，该阶段待收 ¥${(phase.amount - phasePaid).toLocaleString()}`);
+    if (paymentPhaseId) {
+      const phasePending = getPhasePending(paymentPhaseId);
+      if (validation.num > phasePending) {
+        setPaymentAmountError(`收款金额超出阶段限额，该阶段待收 ${formatCurrency(phasePending)}`);
         return;
       }
     }
 
     try {
       const data = await caseApi.addPayment(id, {
-        amount,
+        amount: validation.num,
         paidAt: paymentDate || undefined,
         remark: paymentRemark || undefined,
         phaseId: paymentPhaseId || undefined,
@@ -269,6 +296,7 @@ export default function CaseDetail() {
     setPhaseAmount('');
     setPhaseDeadline('');
     setPhaseRemark('');
+    setPhaseAmountError(null);
     setEditingPhase(null);
     setShowPhaseForm(false);
   };
@@ -280,29 +308,42 @@ export default function CaseDetail() {
       setPhaseAmount(String(phase.amount));
       setPhaseDeadline(phase.deadline || '');
       setPhaseRemark(phase.remark || '');
+      setPhaseAmountError(null);
     } else {
       resetPhaseForm();
     }
     setShowPhaseForm(true);
   };
 
+  const handlePhaseAmountChange = (value: string) => {
+    setPhaseAmount(value);
+    const validation = validateAmount(value);
+    setPhaseAmountError(validation.error);
+  };
+
   const handleSubmitPhase = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!id || !phaseName.trim() || !phaseAmount) return;
+    if (!id || !phaseName.trim()) return;
+
+    const validation = validateAmount(phaseAmount);
+    if (!validation.valid) {
+      setPhaseAmountError(validation.error);
+      return;
+    }
 
     try {
       let data: LegalCase;
       if (editingPhase) {
         data = await caseApi.updatePhase(id, editingPhase.id, {
           name: phaseName,
-          amount: Number(phaseAmount),
+          amount: validation.num,
           deadline: phaseDeadline || undefined,
           remark: phaseRemark || undefined,
         });
       } else {
         data = await caseApi.addPhase(id, {
           name: phaseName,
-          amount: Number(phaseAmount),
+          amount: validation.num,
           deadline: phaseDeadline || undefined,
           remark: phaseRemark || undefined,
         });
@@ -317,10 +358,19 @@ export default function CaseDetail() {
 
   const handleDeletePhase = async (phaseId: string) => {
     if (!id) return;
-    if (!confirm('确定要删除此收费阶段吗？')) return;
+    if (hasPaymentsForPhase(phaseId)) {
+      showToast('error', '该阶段已有收款，无法删除');
+      return;
+    }
+    setConfirmDeletePhaseId(phaseId);
+  };
+
+  const confirmDeletePhase = async () => {
+    if (!id || !confirmDeletePhaseId) return;
     try {
-      const data = await caseApi.deletePhase(id, phaseId);
+      const data = await caseApi.deletePhase(id, confirmDeletePhaseId);
       setCaseData(data);
+      setConfirmDeletePhaseId(null);
       showToast('success', '阶段已删除');
     } catch (error: any) {
       showToast('error', error.message || '操作失败');
@@ -413,6 +463,64 @@ export default function CaseDetail() {
     return caseData?.feePhases.find((p) => p.id === phaseId);
   };
 
+  const MAX_AMOUNT = 10000000;
+
+  const validateAmount = (value: string): { valid: boolean; error: string | null; num: number } => {
+    if (!value.trim()) {
+      return { valid: false, error: '请输入金额', num: 0 };
+    }
+    const num = Number(value);
+    if (isNaN(num)) {
+      return { valid: false, error: '请输入合法数字', num: 0 };
+    }
+    if (num <= 0) {
+      return { valid: false, error: '金额必须大于 0', num: 0 };
+    }
+    if (num > MAX_AMOUNT) {
+      return { valid: false, error: `金额不能超过 ¥${MAX_AMOUNT.toLocaleString()}`, num: 0 };
+    }
+    return { valid: true, error: null, num };
+  };
+
+  const computedTotalFee = useMemo(() => {
+    if (!caseData) return 0;
+    return caseData.feePhases.reduce((sum, phase) => sum + phase.amount, 0);
+  }, [caseData?.feePhases]);
+
+  const totalPaid = useMemo(() => {
+    if (!caseData) return 0;
+    return caseData.paymentRecords.reduce((s, r) => s + r.amount, 0);
+  }, [caseData?.paymentRecords]);
+
+  const totalPending = useMemo(() => {
+    return computedTotalFee - totalPaid;
+  }, [computedTotalFee, totalPaid]);
+
+  const computedPaymentStatus = useMemo((): PaymentStatus => {
+    if (totalPaid === 0) return 'unpaid';
+    if (totalPaid >= computedTotalFee && computedTotalFee > 0) return 'paid';
+    return 'partial';
+  }, [totalPaid, computedTotalFee]);
+
+  const getPhasePending = (phaseId: string): number => {
+    if (!caseData) return 0;
+    const phase = caseData.feePhases.find((p) => p.id === phaseId);
+    if (!phase) return 0;
+    const phasePaid = caseData.paymentRecords
+      .filter((r) => r.phaseId === phaseId)
+      .reduce((s, r) => s + r.amount, 0);
+    return phase.amount - phasePaid;
+  };
+
+  const hasPaymentsForPhase = (phaseId: string): boolean => {
+    if (!caseData) return false;
+    return caseData.paymentRecords.some((r) => r.phaseId === phaseId);
+  };
+
+  const formatCurrency = (amount: number): string => {
+    return `¥${amount.toLocaleString()}`;
+  };
+
   if (loading) {
     return (
       <div className="min-h-screen bg-gray-50 flex items-center justify-center">
@@ -435,7 +543,7 @@ export default function CaseDetail() {
     );
   }
 
-  const totalPaid = caseData.paymentRecords.reduce((s, r) => s + r.amount, 0);
+
 
   const timelineItems = [
     ...caseData.nodes.map((n) => ({
@@ -863,6 +971,36 @@ export default function CaseDetail() {
 
             {activeTab === 'payments' && (
               <div className="space-y-8">
+                {confirmDeletePhaseId && (
+                  <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
+                    <div className="bg-white rounded-2xl p-6 max-w-sm w-full mx-4 shadow-2xl">
+                      <div className="flex items-center gap-3 mb-4">
+                        <div className="w-10 h-10 rounded-full bg-red-100 flex items-center justify-center">
+                          <AlertTriangle className="w-5 h-5 text-red-600" />
+                        </div>
+                        <h3 className="font-semibold text-gray-900 text-lg">确认删除</h3>
+                      </div>
+                      <p className="text-gray-600 mb-6">
+                        确定要删除此收费阶段吗？此操作无法撤销。
+                      </p>
+                      <div className="flex gap-3">
+                        <button
+                          onClick={() => setConfirmDeletePhaseId(null)}
+                          className="flex-1 btn-secondary"
+                        >
+                          取消
+                        </button>
+                        <button
+                          onClick={confirmDeletePhase}
+                          className="flex-1 bg-red-600 text-white px-4 py-2.5 rounded-xl font-medium hover:bg-red-700 transition-colors"
+                        >
+                          确认删除
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                   <div className="p-5 bg-gradient-to-br from-primary-50 to-gold-50 rounded-xl border border-primary-100">
                     <div className="flex items-center justify-between mb-2">
@@ -894,7 +1032,7 @@ export default function CaseDetail() {
                       </div>
                     ) : (
                       <p className="text-3xl font-bold text-primary-700">
-                        ¥{caseData.totalFee.toLocaleString()}
+                        {formatCurrency(computedTotalFee)}
                       </p>
                     )}
                   </div>
@@ -932,7 +1070,7 @@ export default function CaseDetail() {
                     ) : (
                       <StatusBadge
                         type="payment"
-                        status={caseData.paymentStatus}
+                        status={computedPaymentStatus}
                         className="!text-base !px-3 !py-1.5"
                       />
                     )}
@@ -944,23 +1082,23 @@ export default function CaseDetail() {
                     <div>
                       <span className="text-sm text-gray-500">已收款</span>
                       <p className="text-2xl font-bold text-green-600">
-                        ¥{totalPaid.toLocaleString()}
+                        {formatCurrency(totalPaid)}
                       </p>
                     </div>
                     <div className="text-right">
                       <span className="text-sm text-gray-500">待收款</span>
                       <p className="text-2xl font-bold text-amber-600">
-                        ¥{(caseData.totalFee - totalPaid).toLocaleString()}
+                        {formatCurrency(Math.max(0, totalPending))}
                       </p>
                     </div>
                   </div>
-                  {caseData.totalFee > 0 && (
+                  {computedTotalFee > 0 && (
                     <div className="w-full h-2 bg-gray-200 rounded-full overflow-hidden">
                       <div
                         className="h-full bg-gradient-to-r from-green-400 to-green-600 rounded-full transition-all duration-500"
                         style={{
                           width: `${Math.min(
-                            (totalPaid / caseData.totalFee) * 100,
+                            (totalPaid / computedTotalFee) * 100,
                             100
                           )}%`,
                         }}
@@ -1020,11 +1158,20 @@ export default function CaseDetail() {
                             <input
                               type="number"
                               value={phaseAmount}
-                              onChange={(e) => setPhaseAmount(e.target.value)}
+                              onChange={(e) => handlePhaseAmountChange(e.target.value)}
                               placeholder="输入金额"
-                              className="input-field"
+                              className={cn(
+                                'input-field',
+                                phaseAmountError && 'border-red-500 focus:border-red-500 focus:ring-red-500'
+                              )}
                               required
                             />
+                            {phaseAmountError && (
+                              <p className="mt-1 text-xs text-red-600 flex items-center gap-1">
+                                <AlertCircle className="w-3 h-3" />
+                                {phaseAmountError}
+                              </p>
+                            )}
                           </div>
                         </div>
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -1053,7 +1200,11 @@ export default function CaseDetail() {
                           </div>
                         </div>
                         <div className="flex gap-3">
-                          <button type="submit" className="btn-primary">
+                          <button
+                            type="submit"
+                            className="btn-primary"
+                            disabled={!!phaseAmountError || !phaseName.trim() || !phaseAmount}
+                          >
                             {editingPhase ? '保存修改' : '添加阶段'}
                           </button>
                           <button
@@ -1082,6 +1233,7 @@ export default function CaseDetail() {
                           .filter((r) => r.phaseId === phase.id)
                           .reduce((s, r) => s + r.amount, 0);
                         const phaseProgress = phase.amount > 0 ? Math.min((phasePaid / phase.amount) * 100, 100) : 0;
+                        const phaseHasPayments = hasPaymentsForPhase(phase.id);
                         return (
                           <div
                             key={phase.id}
@@ -1095,7 +1247,7 @@ export default function CaseDetail() {
                                 </div>
                                 <div className="flex flex-wrap items-center gap-4 text-sm text-gray-500">
                                   <span className="font-semibold text-primary-700">
-                                    ¥{phase.amount.toLocaleString()}
+                                    {formatCurrency(phase.amount)}
                                   </span>
                                   {phase.deadline && (
                                     <span className="flex items-center gap-1">
@@ -1123,18 +1275,38 @@ export default function CaseDetail() {
                                   >
                                     <Pencil className="w-4 h-4 text-gray-400" />
                                   </button>
-                                  <button
-                                    onClick={() => handleDeletePhase(phase.id)}
-                                    className="p-2 hover:bg-red-50 rounded-lg transition-colors"
-                                    title="删除"
-                                  >
-                                    <Trash2 className="w-4 h-4 text-gray-400 hover:text-red-500" />
-                                  </button>
+                                  <div className="relative group">
+                                    <button
+                                      onClick={() => handleDeletePhase(phase.id)}
+                                      disabled={phaseHasPayments}
+                                      className={cn(
+                                        'p-2 rounded-lg transition-colors',
+                                        phaseHasPayments
+                                          ? 'opacity-50 cursor-not-allowed'
+                                          : 'hover:bg-red-50'
+                                      )}
+                                      title={phaseHasPayments ? '该阶段已有收款，无法删除' : '删除'}
+                                    >
+                                      <Trash2
+                                        className={cn(
+                                          'w-4 h-4',
+                                          phaseHasPayments
+                                            ? 'text-gray-300'
+                                            : 'text-gray-400 hover:text-red-500'
+                                        )}
+                                      />
+                                    </button>
+                                    {phaseHasPayments && (
+                                      <div className="absolute bottom-full right-0 mb-2 px-2 py-1 bg-gray-900 text-white text-xs rounded opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap pointer-events-none">
+                                        该阶段已有收款，无法删除
+                                      </div>
+                                    )}
+                                  </div>
                                 </div>
                               )}
                             </div>
                             <div className="flex items-center justify-between text-xs text-gray-500 mb-1.5">
-                              <span>已支付 ¥{phasePaid.toLocaleString()}</span>
+                              <span>已支付 {formatCurrency(phasePaid)}</span>
                               <span>{phaseProgress.toFixed(0)}%</span>
                             </div>
                             <div className="w-full h-1.5 bg-gray-100 rounded-full overflow-hidden">
@@ -1190,11 +1362,30 @@ export default function CaseDetail() {
                               <input
                                 type="number"
                                 value={paymentAmount}
-                                onChange={(e) => setPaymentAmount(e.target.value)}
+                                onChange={(e) => handlePaymentAmountChange(e.target.value)}
                                 placeholder="输入金额"
-                                className="input-field"
+                                className={cn(
+                                  'input-field',
+                                  paymentAmountError && 'border-red-500 focus:border-red-500 focus:ring-red-500'
+                                )}
                                 required
                               />
+                              {paymentAmountError && (
+                                <p className="mt-1 text-xs text-red-600 flex items-center gap-1">
+                                  <AlertCircle className="w-3 h-3" />
+                                  {paymentAmountError}
+                                </p>
+                              )}
+                              {!paymentAmountError && paymentAmount && (
+                                <p className="mt-1 text-xs text-gray-500 flex items-center gap-1">
+                                  <Info className="w-3 h-3" />
+                                  {paymentPhaseId
+                                    ? `该阶段待收：${formatCurrency(getPhasePending(paymentPhaseId))}`
+                                    : totalPending > 0
+                                    ? `总待收：${formatCurrency(totalPending)}`
+                                    : ''}
+                                </p>
+                              )}
                             </div>
                             <div>
                               <label className="block text-sm font-medium text-gray-700 mb-1">
@@ -1220,7 +1411,7 @@ export default function CaseDetail() {
                               <option value="">无对应阶段</option>
                               {caseData.feePhases.map((phase) => (
                                 <option key={phase.id} value={phase.id}>
-                                  {phase.name} - ¥{phase.amount.toLocaleString()}
+                                  {phase.name} - {formatCurrency(phase.amount)}
                                 </option>
                               ))}
                             </select>
@@ -1238,7 +1429,11 @@ export default function CaseDetail() {
                             />
                           </div>
                           <div className="flex gap-3">
-                            <button type="submit" className="btn-primary">
+                            <button
+                              type="submit"
+                              className="btn-primary"
+                              disabled={!!paymentAmountError || !paymentAmount}
+                            >
                               添加记录
                             </button>
                             <button
@@ -1273,38 +1468,52 @@ export default function CaseDetail() {
                       <p className="text-gray-500">暂无收款记录</p>
                     </div>
                   ) : (
-                    <div className="space-y-3">
-                      {caseData.paymentRecords.map((record) => {
-                        const phase = record.phaseId ? getPhaseById(record.phaseId) : null;
-                        return (
-                          <div
-                            key={record.id}
-                            className="flex items-center justify-between p-4 bg-gray-50 rounded-xl"
-                          >
-                            <div className="flex items-center gap-3">
-                              <div className="w-10 h-10 rounded-full bg-green-100 flex items-center justify-center">
-                                <DollarSign className="w-5 h-5 text-green-600" />
-                              </div>
-                              <div>
-                                <p className="font-semibold text-gray-900">
-                                  ¥{record.amount.toLocaleString()}
-                                </p>
-                                {phase && (
-                                  <p className="text-xs text-primary-600 font-medium">
-                                    {phase.name}
-                                  </p>
-                                )}
-                                {record.remark && (
-                                  <p className="text-sm text-gray-500">{record.remark}</p>
-                                )}
-                              </div>
-                            </div>
-                            <span className="text-sm text-gray-400">
-                              {record.paidAt ? formatDate(record.paidAt) : '-'}
-                            </span>
-                          </div>
-                        );
-                      })}
+                    <div className="overflow-x-auto">
+                      <table className="w-full">
+                        <thead>
+                          <tr className="border-b border-gray-200">
+                            <th className="text-left py-3 px-4 text-xs font-medium text-gray-500 uppercase tracking-wider">
+                              日期
+                            </th>
+                            <th className="text-left py-3 px-4 text-xs font-medium text-gray-500 uppercase tracking-wider">
+                              对应阶段
+                            </th>
+                            <th className="text-left py-3 px-4 text-xs font-medium text-gray-500 uppercase tracking-wider">
+                              备注
+                            </th>
+                            <th className="text-right py-3 px-4 text-xs font-medium text-gray-500 uppercase tracking-wider">
+                              金额
+                            </th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-gray-100">
+                          {caseData.paymentRecords.map((record) => {
+                            const phase = record.phaseId ? getPhaseById(record.phaseId) : null;
+                            return (
+                              <tr key={record.id} className="hover:bg-gray-50 transition-colors">
+                                <td className="py-3 px-4 text-sm text-gray-600">
+                                  {record.paidAt ? formatDate(record.paidAt) : '-'}
+                                </td>
+                                <td className="py-3 px-4 text-sm">
+                                  {phase ? (
+                                    <span className="text-primary-600 font-medium">
+                                      {phase.name}
+                                    </span>
+                                  ) : (
+                                    <span className="text-gray-400">—</span>
+                                  )}
+                                </td>
+                                <td className="py-3 px-4 text-sm text-gray-600">
+                                  {record.remark || <span className="text-gray-400">—</span>}
+                                </td>
+                                <td className="py-3 px-4 text-sm font-semibold text-green-600 text-right tabular-nums">
+                                  {formatCurrency(record.amount)}
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
                     </div>
                   )}
                 </div>

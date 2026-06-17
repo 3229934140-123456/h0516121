@@ -16,8 +16,8 @@ import type {
   CaseFile,
   ConsultationRecord,
   FeePhase,
-  VerificationStatus,
   PhaseStatus,
+  VerificationHistoryRecord,
 } from '../../shared/types.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -31,6 +31,7 @@ interface Database {
   clientProfiles: ClientProfile[];
   appointments: Appointment[];
   legalCases: LegalCase[];
+  verificationHistory: VerificationHistoryRecord[];
 }
 
 let db: Database;
@@ -62,6 +63,14 @@ function saveDatabase() {
 function seedDatabase() {
   const users: UserWithPassword[] = [
     {
+      id: 'u_admin_1',
+      role: 'admin',
+      name: '系统管理员',
+      phone: '13000000001',
+      passwordHash: DEMO_PASSWORD_HASH,
+      createdAt: '2025-01-01T00:00:00Z',
+    },
+    {
       id: 'u_lawyer_1',
       role: 'lawyer',
       name: '张明远',
@@ -91,11 +100,11 @@ function seedDatabase() {
     {
       id: 'u_lawyer_4',
       role: 'lawyer',
-      name: '赵律师',
+      name: '陈文博',
       phone: '13800000004',
-      email: 'zhao@law.com',
+      email: 'chenwenbo@law.com',
       passwordHash: DEMO_PASSWORD_HASH,
-      createdAt: '2025-05-20T14:00:00Z',
+      createdAt: '2026-06-10T14:00:00Z',
     },
     {
       id: 'u_client_1',
@@ -131,7 +140,7 @@ function seedDatabase() {
       verificationStatus: 'verified',
       rating: 4.9,
       yearsOfExperience: 12,
-      licenseImage: '',
+      licenseImage: '/uploads/license_zhangmingyuan.jpg',
     },
     {
       id: 'lp_2',
@@ -146,7 +155,7 @@ function seedDatabase() {
       verificationStatus: 'verified',
       rating: 4.8,
       yearsOfExperience: 8,
-      licenseImage: '',
+      licenseImage: '/uploads/license_lisiqi.jpg',
     },
     {
       id: 'lp_3',
@@ -161,7 +170,7 @@ function seedDatabase() {
       verificationStatus: 'verified',
       rating: 5.0,
       yearsOfExperience: 20,
-      licenseImage: '',
+      licenseImage: '/uploads/license_wangjianguo.jpg',
     },
     {
       id: 'lp_4',
@@ -174,10 +183,9 @@ function seedDatabase() {
       bio: '执业5年，专注于婚姻家庭和商业合同领域，办案认真负责。',
       verified: false,
       verificationStatus: 'pending',
-      rejectionReason: undefined,
       rating: 5.0,
       yearsOfExperience: 5,
-      licenseImage: '/uploads/license_zhao.jpg',
+      licenseImage: '/uploads/license_chenwenbo.jpg',
     },
   ];
 
@@ -258,9 +266,10 @@ function seedDatabase() {
   const paymentRecords: PaymentRecord[] = [
     {
       id: 'pay_1',
-      amount: 10000,
+      phaseId: 'phase_1',
+      amount: 5000,
       paidAt: '2026-06-12',
-      remark: '首期律师费',
+      remark: '前期咨询费',
     },
   ];
 
@@ -288,6 +297,61 @@ function seedDatabase() {
     },
   ];
 
+  const feePhasesCase1: FeePhase[] = [
+    {
+      id: 'phase_1',
+      name: '前期咨询费',
+      amount: 5000,
+      status: 'paid',
+      paidAt: '2026-06-12',
+    },
+    {
+      id: 'phase_2',
+      name: '立案费',
+      amount: 8000,
+      status: 'pending',
+    },
+    {
+      id: 'phase_3',
+      name: '开庭代理费',
+      amount: 12000,
+      status: 'pending',
+    },
+    {
+      id: 'phase_4',
+      name: '尾款',
+      amount: 5000,
+      status: 'pending',
+    },
+  ];
+
+  const feePhasesCase2: FeePhase[] = [
+    {
+      id: 'phase_5',
+      name: '前期咨询费',
+      amount: 3000,
+      status: 'pending',
+    },
+    {
+      id: 'phase_6',
+      name: '立案费',
+      amount: 5000,
+      status: 'pending',
+    },
+    {
+      id: 'phase_7',
+      name: '开庭代理费',
+      amount: 10000,
+      status: 'pending',
+    },
+    {
+      id: 'phase_8',
+      name: '尾款',
+      amount: 2000,
+      status: 'pending',
+    },
+  ];
+
   const legalCases: LegalCase[] = [
     {
       id: 'case_1',
@@ -306,7 +370,7 @@ function seedDatabase() {
       totalFee: 30000,
       paymentStatus: 'partial',
       paymentRecords,
-      feePhases: [] as FeePhase[],
+      feePhases: feePhasesCase1,
       materials,
       nodes,
       consultationRecords,
@@ -320,10 +384,10 @@ function seedDatabase() {
       title: '劳动争议-违法解除劳动合同',
       description: '刘先生被公司无故辞退，要求支付经济赔偿金及未发工资。',
       status: 'consulting',
-      totalFee: 0,
+      totalFee: 20000,
       paymentStatus: 'unpaid',
       paymentRecords: [],
-      feePhases: [] as FeePhase[],
+      feePhases: feePhasesCase2,
       materials: [],
       nodes: [],
       consultationRecords: [],
@@ -332,7 +396,44 @@ function seedDatabase() {
     },
   ];
 
-  db = { users, lawyerProfiles, clientProfiles, appointments, legalCases };
+  const verificationHistory: VerificationHistoryRecord[] = [
+    {
+      id: 'vh_1',
+      lawyerUserId: 'u_lawyer_1',
+      action: 'approve',
+      handledBy: 'u_admin_1',
+      handledByName: '系统管理员',
+      timestamp: '2025-01-20T10:00:00Z',
+      licenseImage: '/uploads/license_zhangmingyuan.jpg',
+    },
+    {
+      id: 'vh_2',
+      lawyerUserId: 'u_lawyer_2',
+      action: 'approve',
+      handledBy: 'u_admin_1',
+      handledByName: '系统管理员',
+      timestamp: '2025-02-15T14:30:00Z',
+      licenseImage: '/uploads/license_lisiqi.jpg',
+    },
+    {
+      id: 'vh_3',
+      lawyerUserId: 'u_lawyer_3',
+      action: 'approve',
+      handledBy: 'u_admin_1',
+      handledByName: '系统管理员',
+      timestamp: '2025-03-10T09:00:00Z',
+      licenseImage: '/uploads/license_wangjianguo.jpg',
+    },
+    {
+      id: 'vh_4',
+      lawyerUserId: 'u_lawyer_4',
+      action: 'submit',
+      timestamp: '2026-06-15T16:00:00Z',
+      licenseImage: '/uploads/license_chenwenbo.jpg',
+    },
+  ];
+
+  db = { users, lawyerProfiles, clientProfiles, appointments, legalCases, verificationHistory };
   saveDatabase();
 }
 
@@ -375,7 +476,24 @@ export function createLawyerProfile(profile: LawyerProfile): LawyerProfile {
 export function updateLawyerProfile(userId: string, updates: Partial<LawyerProfile>): LawyerProfile | undefined {
   const idx = db.lawyerProfiles.findIndex((p) => p.userId === userId);
   if (idx === -1) return undefined;
-  db.lawyerProfiles[idx] = { ...db.lawyerProfiles[idx], ...updates };
+
+  const currentProfile = db.lawyerProfiles[idx];
+  const hasLicenseImageChange = updates.licenseImage !== undefined &&
+    updates.licenseImage !== currentProfile.licenseImage;
+
+  if (hasLicenseImageChange && currentProfile.verificationStatus !== 'pending') {
+    updates.verificationStatus = 'pending';
+    updates.rejectionReason = undefined;
+
+    addVerificationHistory({
+      lawyerUserId: userId,
+      action: 'submit',
+      timestamp: new Date().toISOString(),
+      licenseImage: updates.licenseImage,
+    });
+  }
+
+  db.lawyerProfiles[idx] = { ...currentProfile, ...updates };
   saveDatabase();
   return db.lawyerProfiles[idx];
 }
@@ -553,6 +671,27 @@ export function updateCase(id: string, updates: Partial<LegalCase>): LegalCase |
   return getCaseById(id);
 }
 
+function recalculateCaseFee(caseId: string): void {
+  const c = db.legalCases.find((x) => x.id === caseId);
+  if (!c) return;
+
+  const totalFee = c.feePhases.reduce((s, p) => s + p.amount, 0);
+  const totalPaid = c.paymentRecords.reduce((s, r) => s + r.amount, 0);
+
+  let paymentStatus: 'unpaid' | 'partial' | 'paid' = 'unpaid';
+  if (totalPaid === 0) {
+    paymentStatus = 'unpaid';
+  } else if (totalPaid >= totalFee) {
+    paymentStatus = 'paid';
+  } else {
+    paymentStatus = 'partial';
+  }
+
+  c.totalFee = totalFee;
+  c.paymentStatus = paymentStatus;
+  c.updatedAt = new Date().toISOString();
+}
+
 export function addCaseNode(caseId: string, node: CaseNode): LegalCase | undefined {
   const c = db.legalCases.find((x) => x.id === caseId);
   if (!c) return undefined;
@@ -574,21 +713,34 @@ export function updateCaseNode(caseId: string, nodeId: string, updates: Partial<
 }
 
 export function addFeePhase(caseId: string, phase: FeePhase): LegalCase | undefined {
+  if (typeof phase.amount !== 'number' || isNaN(phase.amount) || phase.amount <= 0) {
+    throw new Error('阶段金额必须大于0');
+  }
+
   const c = db.legalCases.find((x) => x.id === caseId);
   if (!c) return undefined;
+
   c.feePhases.push(phase);
-  c.updatedAt = new Date().toISOString();
+  recalculateCaseFee(caseId);
   saveDatabase();
   return getCaseById(caseId);
 }
 
 export function updateFeePhase(caseId: string, phaseId: string, updates: Partial<FeePhase>): LegalCase | undefined {
+  if (updates.amount !== undefined) {
+    if (typeof updates.amount !== 'number' || isNaN(updates.amount) || updates.amount <= 0) {
+      throw new Error('阶段金额必须大于0');
+    }
+  }
+
   const c = db.legalCases.find((x) => x.id === caseId);
   if (!c) return undefined;
+
   const idx = c.feePhases.findIndex((p) => p.id === phaseId);
   if (idx === -1) return undefined;
+
   c.feePhases[idx] = { ...c.feePhases[idx], ...updates };
-  c.updatedAt = new Date().toISOString();
+  recalculateCaseFee(caseId);
   saveDatabase();
   return getCaseById(caseId);
 }
@@ -596,8 +748,14 @@ export function updateFeePhase(caseId: string, phaseId: string, updates: Partial
 export function deleteFeePhase(caseId: string, phaseId: string): LegalCase | undefined {
   const c = db.legalCases.find((x) => x.id === caseId);
   if (!c) return undefined;
+
+  const hasPayments = c.paymentRecords.some((r) => r.phaseId === phaseId);
+  if (hasPayments) {
+    throw new Error('该阶段已有收款记录，无法删除');
+  }
+
   c.feePhases = c.feePhases.filter((p) => p.id !== phaseId);
-  c.updatedAt = new Date().toISOString();
+  recalculateCaseFee(caseId);
   saveDatabase();
   return getCaseById(caseId);
 }
@@ -605,6 +763,7 @@ export function deleteFeePhase(caseId: string, phaseId: string): LegalCase | und
 export function addPaymentRecord(caseId: string, record: PaymentRecord): LegalCase | undefined {
   const c = db.legalCases.find((x) => x.id === caseId);
   if (!c) return undefined;
+
   c.paymentRecords.push(record);
 
   if (record.phaseId) {
@@ -628,11 +787,7 @@ export function addPaymentRecord(caseId: string, record: PaymentRecord): LegalCa
     }
   }
 
-  const totalPaid = c.paymentRecords.reduce((s, r) => s + r.amount, 0);
-  if (totalPaid === 0) c.paymentStatus = 'unpaid';
-  else if (totalPaid >= c.totalFee) c.paymentStatus = 'paid';
-  else c.paymentStatus = 'partial';
-  c.updatedAt = new Date().toISOString();
+  recalculateCaseFee(caseId);
   saveDatabase();
   return getCaseById(caseId);
 }
@@ -668,9 +823,34 @@ export function getPendingVerifications(): Array<{ user: UserWithPassword; profi
     });
 }
 
-export function verifyLawyer(userId: string, action: 'approve' | 'reject', reason?: string): LawyerProfile | undefined {
+export function addVerificationHistory(record: Omit<VerificationHistoryRecord, 'id'>): VerificationHistoryRecord {
+  const newRecord = { ...record, id: newId('vh') };
+  db.verificationHistory.push(newRecord);
+  saveDatabase();
+  return newRecord;
+}
+
+export function getVerificationHistoryByLawyer(lawyerUserId: string): VerificationHistoryRecord[] {
+  return db.verificationHistory.filter(r => r.lawyerUserId === lawyerUserId)
+    .sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
+}
+
+export function getAllVerificationHistory(limit = 20): VerificationHistoryRecord[] {
+  return [...db.verificationHistory]
+    .sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime())
+    .slice(0, limit);
+}
+
+export function verifyLawyer(
+  userId: string,
+  action: 'approve' | 'reject',
+  reason?: string,
+  handledBy?: string,
+  handledByName?: string
+): LawyerProfile | undefined {
   const profile = db.lawyerProfiles.find((p) => p.userId === userId);
   if (!profile) return undefined;
+
   if (action === 'approve') {
     profile.verified = true;
     profile.verificationStatus = 'verified';
@@ -680,6 +860,17 @@ export function verifyLawyer(userId: string, action: 'approve' | 'reject', reaso
     profile.verificationStatus = 'rejected';
     profile.rejectionReason = reason;
   }
+
+  addVerificationHistory({
+    lawyerUserId: userId,
+    action,
+    handledBy,
+    handledByName,
+    timestamp: new Date().toISOString(),
+    rejectionReason: reason,
+    licenseImage: profile.licenseImage,
+  });
+
   saveDatabase();
   return profile;
 }

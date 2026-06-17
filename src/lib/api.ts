@@ -8,6 +8,7 @@ import type {
   LoginRequest,
   RegisterRequest,
   AuthResponse,
+  VerificationHistoryRecord,
 } from '../../shared/types';
 
 const BASE_URL = '/api';
@@ -109,6 +110,9 @@ export const adminApi = {
       method: 'PUT',
       body: JSON.stringify({ action, reason }),
     }),
+  getVerificationHistory: () => request<VerificationHistoryRecord[]>('/admin/verification-history'),
+  getLawyerVerificationHistory: (lawyerUserId: string) =>
+    request<VerificationHistoryRecord[]>(`/admin/verification-history/${lawyerUserId}`),
 };
 
 export const uploadApi = {
