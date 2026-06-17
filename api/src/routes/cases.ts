@@ -11,6 +11,8 @@ import {
   addPaymentRecord,
   addConsultationRecord,
   getAppointments,
+  getAppointmentById,
+  getCasesByAppointmentId,
   newId,
   createCaseFromAppointment,
   addFeePhase,
@@ -44,6 +46,20 @@ router.post('/from-appointment', authMiddleware, requireRole('lawyer'), (req: Au
   const { appointmentId, title } = req.body as { appointmentId: string; title?: string };
   if (!appointmentId) {
     res.status(400).json({ error: '缺少预约ID' });
+    return;
+  }
+  const appointment = getAppointmentById(appointmentId);
+  if (!appointment) {
+    res.status(404).json({ error: '预约不存在' });
+    return;
+  }
+  if (appointment.lawyerId !== req.userId) {
+    res.status(403).json({ error: '只有预约对应律师可以转换' });
+    return;
+  }
+  const existingCase = getCasesByAppointmentId(appointmentId);
+  if (existingCase) {
+    res.status(409).json({ error: '该预约已转换过案件' });
     return;
   }
   const newCase = createCaseFromAppointment(appointmentId, title);
@@ -192,7 +208,13 @@ router.post('/:id/phases', authMiddleware, requireRole('lawyer'), (req: AuthRequ
     remark: data.remark,
   };
   const updated = addFeePhase(req.params.id, phase);
-  res.status(201).json(updated);
+  const totalFee = updated!.feePhases.reduce((s, p) => s + p.amount, 0);
+  const totalPaid = updated!.paymentRecords.reduce((s, r) => s + r.amount, 0);
+  let paymentStatus: 'unpaid' | 'partial' | 'paid' = 'unpaid';
+  if (totalPaid > 0 && totalPaid < totalFee) paymentStatus = 'partial';
+  else if (totalPaid >= totalFee) paymentStatus = 'paid';
+  const finalCase = updateCase(req.params.id, { totalFee, paymentStatus });
+  res.status(201).json(finalCase);
 });
 
 router.put('/:id/phases/:phaseId', authMiddleware, requireRole('lawyer'), (req: AuthRequest, res) => {
@@ -206,7 +228,13 @@ router.put('/:id/phases/:phaseId', authMiddleware, requireRole('lawyer'), (req: 
     res.status(404).json({ error: '阶段不存在' });
     return;
   }
-  res.json(updated);
+  const totalFee = updated.feePhases.reduce((s, p) => s + p.amount, 0);
+  const totalPaid = updated.paymentRecords.reduce((s, r) => s + r.amount, 0);
+  let paymentStatus: 'unpaid' | 'partial' | 'paid' = 'unpaid';
+  if (totalPaid > 0 && totalPaid < totalFee) paymentStatus = 'partial';
+  else if (totalPaid >= totalFee) paymentStatus = 'paid';
+  const finalCase = updateCase(req.params.id, { totalFee, paymentStatus });
+  res.json(finalCase);
 });
 
 router.delete('/:id/phases/:phaseId', authMiddleware, requireRole('lawyer'), (req: AuthRequest, res) => {
@@ -220,7 +248,13 @@ router.delete('/:id/phases/:phaseId', authMiddleware, requireRole('lawyer'), (re
     res.status(404).json({ error: '阶段不存在' });
     return;
   }
-  res.json(updated);
+  const totalFee = updated.feePhases.reduce((s, p) => s + p.amount, 0);
+  const totalPaid = updated.paymentRecords.reduce((s, r) => s + r.amount, 0);
+  let paymentStatus: 'unpaid' | 'partial' | 'paid' = 'unpaid';
+  if (totalPaid > 0 && totalPaid < totalFee) paymentStatus = 'partial';
+  else if (totalPaid >= totalFee) paymentStatus = 'paid';
+  const finalCase = updateCase(req.params.id, { totalFee, paymentStatus });
+  res.json(finalCase);
 });
 
 router.post('/:id/payments', authMiddleware, requireRole('lawyer'), (req: AuthRequest, res) => {
@@ -230,9 +264,23 @@ router.post('/:id/payments', authMiddleware, requireRole('lawyer'), (req: AuthRe
     return;
   }
   const data = req.body as Partial<PaymentRecord>;
-  if (!data.amount) {
-    res.status(400).json({ error: '金额不能为空' });
+  if (!data.amount || typeof data.amount !== 'number' || data.amount <= 0) {
+    res.status(400).json({ error: '收款金额必须为大于0的数字' });
     return;
+  }
+  if (data.phaseId) {
+    const phase = c.feePhases.find((p) => p.id === data.phaseId);
+    if (!phase) {
+      res.status(400).json({ error: '对应的收费阶段不存在' });
+      return;
+    }
+    const phasePaid = c.paymentRecords
+      .filter((r) => r.phaseId === data.phaseId)
+      .reduce((s, r) => s + r.amount, 0);
+    if (phasePaid + data.amount > phase.amount) {
+      res.status(400).json({ error: `收款金额超出阶段额度，阶段金额：${phase.amount}，已收：${phasePaid}，本次：${data.amount}` });
+      return;
+    }
   }
   const record: PaymentRecord = {
     id: newId('pay'),

@@ -174,6 +174,7 @@ function seedDatabase() {
       bio: '执业5年，专注于婚姻家庭和商业合同领域，办案认真负责。',
       verified: false,
       verificationStatus: 'pending',
+      rejectionReason: undefined,
       rating: 5.0,
       yearsOfExperience: 5,
       licenseImage: '/uploads/license_zhao.jpg',
@@ -652,6 +653,35 @@ export function addCaseFile(caseId: string, file: CaseFile): LegalCase | undefin
   c.updatedAt = new Date().toISOString();
   saveDatabase();
   return getCaseById(caseId);
+}
+
+export function getCasesByAppointmentId(appointmentId: string): LegalCase | undefined {
+  return db.legalCases.find((c) => c.appointmentId === appointmentId);
+}
+
+export function getPendingVerifications(): Array<{ user: UserWithPassword; profile: LawyerProfile }> {
+  return db.lawyerProfiles
+    .filter((p) => p.verificationStatus === 'pending')
+    .map((profile) => {
+      const user = db.users.find((u) => u.id === profile.userId)!;
+      return { user, profile };
+    });
+}
+
+export function verifyLawyer(userId: string, action: 'approve' | 'reject', reason?: string): LawyerProfile | undefined {
+  const profile = db.lawyerProfiles.find((p) => p.userId === userId);
+  if (!profile) return undefined;
+  if (action === 'approve') {
+    profile.verified = true;
+    profile.verificationStatus = 'verified';
+    profile.rejectionReason = undefined;
+  } else {
+    profile.verified = false;
+    profile.verificationStatus = 'rejected';
+    profile.rejectionReason = reason;
+  }
+  saveDatabase();
+  return profile;
 }
 
 export function newId(prefix = ''): string {

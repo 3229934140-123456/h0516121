@@ -12,6 +12,7 @@ import ClientHistory from "@/pages/ClientHistory";
 import Login from "@/pages/Login";
 import ClientRegister from "@/pages/ClientRegister";
 import LawyerRegister from "@/pages/LawyerRegister";
+import AdminVerification from "@/pages/AdminVerification";
 
 export default function App() {
   return (
@@ -75,6 +76,14 @@ export default function App() {
             element={
               <ProtectedRoute roles={["client"]}>
                 <ClientHistory />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin/verifications"
+            element={
+              <ProtectedRoute roles={["admin"]}>
+                <AdminVerification />
               </ProtectedRoute>
             }
           />

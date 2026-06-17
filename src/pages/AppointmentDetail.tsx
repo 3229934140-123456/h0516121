@@ -13,12 +13,13 @@ import {
   Briefcase,
   AlertCircle,
   Upload,
+  Link as LinkIcon,
 } from 'lucide-react';
 import { appointmentApi, caseApi } from '@/lib/api';
 import { useAuthStore } from '@/store/useAuthStore';
 import StatusBadge from '@/components/StatusBadge';
 import Layout from '@/components/Layout';
-import type { Appointment, AppointmentStatus, CaseFile } from '../../shared/types';
+import type { Appointment, AppointmentStatus, CaseFile, LegalCase } from '../../shared/types';
 import { cn } from '@/lib/utils';
 
 export default function AppointmentDetail() {
@@ -26,6 +27,7 @@ export default function AppointmentDetail() {
   const navigate = useNavigate();
   const { user } = useAuthStore();
   const [appointment, setAppointment] = useState<Appointment | null>(null);
+  const [cases, setCases] = useState<LegalCase[]>([]);
   const [loading, setLoading] = useState(true);
   const [updating, setUpdating] = useState(false);
   const [creatingCase, setCreatingCase] = useState(false);
@@ -36,8 +38,12 @@ export default function AppointmentDetail() {
     if (!id) return;
     setLoading(true);
     try {
-      const data = await appointmentApi.get(id);
-      setAppointment(data);
+      const [appointmentData, casesData] = await Promise.all([
+        appointmentApi.get(id),
+        caseApi.list(),
+      ]);
+      setAppointment(appointmentData);
+      setCases(casesData);
     } catch (error) {
       console.error('获取预约详情失败:', error);
     } finally {
@@ -48,6 +54,8 @@ export default function AppointmentDetail() {
   useEffect(() => {
     fetchAppointment();
   }, [id]);
+
+  const relatedCase = cases.find((c) => c.appointmentId === id) || null;
 
   const handleUpdateStatus = async (status: AppointmentStatus) => {
     if (!appointment) return;
@@ -97,6 +105,8 @@ export default function AppointmentDetail() {
   const canCreateCase =
     appointment &&
     isLawyer &&
+    appointment.lawyerId === user?.id &&
+    !relatedCase &&
     (appointment.status === 'confirmed' || appointment.status === 'completed');
 
   if (loading) {
@@ -323,6 +333,16 @@ export default function AppointmentDetail() {
                   </button>
                 )}
 
+                {relatedCase && (
+                  <button
+                    onClick={() => navigate(`/case/${relatedCase.id}`)}
+                    className="w-full py-3 rounded-xl font-medium transition-all shadow-md bg-gradient-to-r from-purple-500 to-purple-600 text-white hover:from-purple-600 hover:to-purple-700 hover:shadow-lg active:scale-[0.99]"
+                  >
+                    <LinkIcon className="w-5 h-5 inline-block mr-2" />
+                    查看关联案件
+                  </button>
+                )}
+
                 {canCreateCase && (
                   <button
                     onClick={handleCreateCase}
@@ -339,7 +359,7 @@ export default function AppointmentDetail() {
                   </button>
                 )}
 
-                {!canConfirm && !canCancel && !canCreateCase && appointment.status !== 'confirmed' && (
+                {!canConfirm && !canCancel && !canCreateCase && !relatedCase && appointment.status !== 'confirmed' && (
                   <p className="text-center text-sm text-gray-500 py-4">
                     当前状态暂无可执行操作
                   </p>

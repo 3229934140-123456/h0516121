@@ -101,6 +101,16 @@ export const caseApi = {
     request<LegalCase>(`/cases/${id}/records`, { method: 'POST', body: JSON.stringify(data) }),
 };
 
+export const adminApi = {
+  pendingVerifications: () =>
+    request<Array<{ user: User; profile: LawyerProfile }>>('/admin/pending-verifications'),
+  verifyLawyer: (userId: string, action: 'approve' | 'reject', reason?: string) =>
+    request<LawyerProfile>(`/admin/verify/${userId}`, {
+      method: 'PUT',
+      body: JSON.stringify({ action, reason }),
+    }),
+};
+
 export const uploadApi = {
   file: async (file: File) => {
     const form = new FormData();

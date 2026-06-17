@@ -53,6 +53,14 @@
       "email": "liu@email.com",
       "passwordHash": "d263390b4d2b5bc350d08cda19e68992f06345fad3fd36a190eeca5a15805973",
       "createdAt": "2025-04-15T15:00:00Z"
+    },
+    {
+      "id": "u_e7601983",
+      "role": "lawyer",
+      "name": "????",
+      "phone": "13700009999",
+      "passwordHash": "d263390b4d2b5bc350d08cda19e68992f06345fad3fd36a190eeca5a15805973",
+      "createdAt": "2026-06-17T10:33:22.859Z"
     }
   ],
   "lawyerProfiles": [
@@ -141,6 +149,25 @@
       "rating": 5,
       "yearsOfExperience": 5,
       "licenseImage": "/uploads/license_zhao.jpg"
+    },
+    {
+      "id": "lp_af37a3be",
+      "userId": "u_e7601983",
+      "firm": "????",
+      "practiceAreas": [
+        "marriage"
+      ],
+      "serviceRegions": [
+        "??"
+      ],
+      "feeType": "hourly",
+      "feeAmount": 500,
+      "bio": "??",
+      "licenseImage": "/uploads/test-license.jpg",
+      "verified": false,
+      "verificationStatus": "pending",
+      "rating": 5,
+      "yearsOfExperience": 0
     }
   ],
   "clientProfiles": [
@@ -209,37 +236,21 @@
         "duration": 60
       },
       "status": "in_progress",
-      "totalFee": 30000,
-      "paymentStatus": "partial",
+      "totalFee": 10000,
+      "paymentStatus": "paid",
       "paymentRecords": [
         {
           "id": "pay_1",
           "amount": 10000,
           "paidAt": "2026-06-12",
           "remark": "首期律师费"
-        },
-        {
-          "id": "pay_1a30f282",
-          "amount": 10000,
-          "paidAt": "2026-06-17",
-          "remark": "?????",
-          "phaseId": "phase_9f2c9c8d"
         }
       ],
       "feePhases": [
         {
-          "id": "phase_9f2c9c8d",
+          "id": "phase_f585975f",
           "name": "?????",
           "amount": 10000,
-          "deadline": "2026-06-20",
-          "status": "paid",
-          "paidAt": "2026-06-17"
-        },
-        {
-          "id": "phase_c6009a68",
-          "name": "??",
-          "amount": 20000,
-          "deadline": "2026-07-15",
           "status": "pending"
         }
       ],
@@ -292,7 +303,7 @@
         }
       ],
       "createdAt": "2026-06-10T12:00:00Z",
-      "updatedAt": "2026-06-17T10:14:41.430Z"
+      "updatedAt": "2026-06-17T10:33:46.257Z"
     },
     {
       "id": "case_2",
@@ -310,46 +321,6 @@
       "consultationRecords": [],
       "createdAt": "2026-06-16T14:00:00Z",
       "updatedAt": "2026-06-16T14:00:00Z"
-    },
-    {
-      "id": "case_b5263039",
-      "lawyerId": "u_lawyer_1",
-      "clientId": "u_client_2",
-      "appointmentId": "apt_3",
-      "title": "????-????????",
-      "description": "劳动纠纷免费咨询，公司无故辞退",
-      "initialConsultation": {
-        "fee": 0,
-        "isFree": true,
-        "appointmentTime": "2026-06-10T15:00:00Z",
-        "duration": 60
-      },
-      "status": "consulting",
-      "totalFee": 0,
-      "paymentStatus": "unpaid",
-      "paymentRecords": [],
-      "feePhases": [],
-      "materials": [],
-      "nodes": [
-        {
-          "id": "node_1906f5f1",
-          "title": "初次咨询",
-          "date": "2026-06-10T15:00:00Z",
-          "description": "劳动纠纷免费咨询，公司无故辞退",
-          "completed": true,
-          "createdAt": "2026-06-17T10:14:26.081Z"
-        }
-      ],
-      "consultationRecords": [
-        {
-          "id": "rec_07627c4c",
-          "caseId": "case_b5263039",
-          "content": "初次咨询：劳动纠纷免费咨询，公司无故辞退。咨询费用：免费，时长：60分钟。",
-          "createdAt": "2026-06-17T10:14:26.081Z"
-        }
-      ],
-      "createdAt": "2026-06-17T10:14:26.081Z",
-      "updatedAt": "2026-06-17T10:14:26.081Z"
     }
   ]
 }

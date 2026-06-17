@@ -228,9 +228,30 @@ export default function CaseDetail() {
     e.preventDefault();
     if (!id || !paymentAmount) return;
 
+    const amount = Number(paymentAmount);
+    if (amount <= 0 || isNaN(amount)) {
+      showToast('error', '收款金额必须大于0');
+      return;
+    }
+
+    if (paymentPhaseId && caseData) {
+      const phase = caseData.feePhases.find((p) => p.id === paymentPhaseId);
+      if (!phase) {
+        showToast('error', '所选阶段不存在');
+        return;
+      }
+      const phasePaid = caseData.paymentRecords
+        .filter((r) => r.phaseId === paymentPhaseId)
+        .reduce((s, r) => s + r.amount, 0);
+      if (phasePaid + amount > phase.amount) {
+        showToast('error', `收款金额超出阶段限额，该阶段待收 ¥${(phase.amount - phasePaid).toLocaleString()}`);
+        return;
+      }
+    }
+
     try {
       const data = await caseApi.addPayment(id, {
-        amount: Number(paymentAmount),
+        amount,
         paidAt: paymentDate || undefined,
         remark: paymentRemark || undefined,
         phaseId: paymentPhaseId || undefined,

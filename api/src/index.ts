@@ -9,6 +9,7 @@ import lawyersRouter from './routes/lawyers.js';
 import appointmentsRouter from './routes/appointments.js';
 import casesRouter from './routes/cases.js';
 import uploadRouter from './routes/upload.js';
+import adminRouter from './routes/admin.js';
 
 console.log('[SERVER] Starting...');
 dotenv.config();
@@ -36,6 +37,7 @@ app.use('/api/lawyers', lawyersRouter);
 app.use('/api/appointments', appointmentsRouter);
 app.use('/api/cases', casesRouter);
 app.use('/api/upload', uploadRouter);
+app.use('/api/admin', adminRouter);
 
 app.use((err: any, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
   console.error('[API Error]', err);

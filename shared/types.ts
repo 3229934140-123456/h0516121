@@ -40,6 +40,7 @@ export interface LawyerProfile {
   licenseImage?: string;
   verified: boolean;
   verificationStatus: VerificationStatus;
+  rejectionReason?: string;
   rating: number;
   yearsOfExperience: number;
 }
