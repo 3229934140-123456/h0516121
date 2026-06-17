@@ -1,0 +1,251 @@
+{
+  "users": [
+    {
+      "id": "u_lawyer_1",
+      "role": "lawyer",
+      "name": "张明远",
+      "phone": "13800000001",
+      "email": "zhang@law.com",
+      "passwordHash": "d263390b4d2b5bc350d08cda19e68992f06345fad3fd36a190eeca5a15805973",
+      "createdAt": "2025-01-15T09:00:00Z"
+    },
+    {
+      "id": "u_lawyer_2",
+      "role": "lawyer",
+      "name": "李思琪",
+      "phone": "13800000002",
+      "email": "li@law.com",
+      "passwordHash": "d263390b4d2b5bc350d08cda19e68992f06345fad3fd36a190eeca5a15805973",
+      "createdAt": "2025-02-10T10:00:00Z"
+    },
+    {
+      "id": "u_lawyer_3",
+      "role": "lawyer",
+      "name": "王建国",
+      "phone": "13800000003",
+      "email": "wang@law.com",
+      "passwordHash": "d263390b4d2b5bc350d08cda19e68992f06345fad3fd36a190eeca5a15805973",
+      "createdAt": "2025-03-05T11:00:00Z"
+    },
+    {
+      "id": "u_client_1",
+      "role": "client",
+      "name": "陈女士",
+      "phone": "13900000001",
+      "email": "chen@email.com",
+      "passwordHash": "d263390b4d2b5bc350d08cda19e68992f06345fad3fd36a190eeca5a15805973",
+      "createdAt": "2025-04-01T14:00:00Z"
+    },
+    {
+      "id": "u_client_2",
+      "role": "client",
+      "name": "刘先生",
+      "phone": "13900000002",
+      "email": "liu@email.com",
+      "passwordHash": "d263390b4d2b5bc350d08cda19e68992f06345fad3fd36a190eeca5a15805973",
+      "createdAt": "2025-04-15T15:00:00Z"
+    }
+  ],
+  "lawyerProfiles": [
+    {
+      "id": "lp_1",
+      "userId": "u_lawyer_1",
+      "firm": "北京市正义律师事务所",
+      "practiceAreas": [
+        "marriage",
+        "labor"
+      ],
+      "serviceRegions": [
+        "北京",
+        "天津"
+      ],
+      "feeType": "hourly",
+      "feeAmount": 800,
+      "bio": "执业12年，专注于婚姻家庭及劳动争议领域，处理过上千起案件，以专业细致的态度为当事人争取最大权益。",
+      "verified": true,
+      "rating": 4.9,
+      "yearsOfExperience": 12,
+      "licenseImage": ""
+    },
+    {
+      "id": "lp_2",
+      "userId": "u_lawyer_2",
+      "firm": "上海恒信律师事务所",
+      "practiceAreas": [
+        "commercial",
+        "criminal"
+      ],
+      "serviceRegions": [
+        "上海",
+        "杭州",
+        "南京"
+      ],
+      "feeType": "fixed",
+      "feeAmount": 5000,
+      "bio": "法学博士，曾任职于知名企业法务部，精通商业合同谈判与刑事辩护，善于处理复杂疑难案件。",
+      "verified": true,
+      "rating": 4.8,
+      "yearsOfExperience": 8,
+      "licenseImage": ""
+    },
+    {
+      "id": "lp_3",
+      "userId": "u_lawyer_3",
+      "firm": "广州公明律师事务所",
+      "practiceAreas": [
+        "commercial",
+        "labor",
+        "other"
+      ],
+      "serviceRegions": [
+        "广州",
+        "深圳"
+      ],
+      "feeType": "hourly",
+      "feeAmount": 600,
+      "bio": "资深律师，20年执业经验，擅长商业纠纷、劳资争议及各类民事案件，办案严谨务实。",
+      "verified": true,
+      "rating": 5,
+      "yearsOfExperience": 20,
+      "licenseImage": ""
+    }
+  ],
+  "clientProfiles": [
+    {
+      "id": "cp_1",
+      "userId": "u_client_1"
+    },
+    {
+      "id": "cp_2",
+      "userId": "u_client_2"
+    }
+  ],
+  "appointments": [
+    {
+      "id": "apt_1",
+      "lawyerId": "u_lawyer_1",
+      "clientId": "u_client_1",
+      "appointmentTime": "2026-06-20T10:00:00Z",
+      "duration": 60,
+      "isFree": false,
+      "fee": 800,
+      "caseSummary": "离婚财产分割咨询，涉及房产和子女抚养权问题",
+      "materials": [],
+      "status": "confirmed",
+      "createdAt": "2026-06-10T08:00:00Z"
+    },
+    {
+      "id": "apt_2",
+      "lawyerId": "u_lawyer_2",
+      "clientId": "u_client_2",
+      "appointmentTime": "2026-06-22T14:00:00Z",
+      "duration": 90,
+      "isFree": false,
+      "fee": 5000,
+      "caseSummary": "公司合同纠纷，对方拖欠货款200万",
+      "materials": [],
+      "status": "pending",
+      "createdAt": "2026-06-15T09:30:00Z"
+    },
+    {
+      "id": "apt_3",
+      "lawyerId": "u_lawyer_1",
+      "clientId": "u_client_2",
+      "appointmentTime": "2026-06-10T15:00:00Z",
+      "duration": 60,
+      "isFree": true,
+      "fee": 0,
+      "caseSummary": "劳动纠纷免费咨询，公司无故辞退",
+      "materials": [],
+      "status": "completed",
+      "createdAt": "2026-06-05T11:00:00Z"
+    }
+  ],
+  "legalCases": [
+    {
+      "id": "case_1",
+      "lawyerId": "u_lawyer_1",
+      "clientId": "u_client_1",
+      "appointmentId": "apt_3",
+      "title": "离婚财产分割与抚养权纠纷",
+      "description": "陈女士离婚案，涉及北京朝阳区一套房产及8岁子女抚养权。",
+      "status": "in_progress",
+      "totalFee": 30000,
+      "paymentStatus": "partial",
+      "paymentRecords": [
+        {
+          "id": "pay_1",
+          "amount": 10000,
+          "paidAt": "2026-06-12",
+          "remark": "首期律师费"
+        }
+      ],
+      "materials": [
+        {
+          "id": "file_1",
+          "name": "结婚证复印件.pdf",
+          "url": "/uploads/placeholder.pdf",
+          "uploadedAt": "2026-06-11T10:00:00Z"
+        },
+        {
+          "id": "file_2",
+          "name": "房产证照片.jpg",
+          "url": "/uploads/placeholder.jpg",
+          "uploadedAt": "2026-06-11T10:05:00Z"
+        }
+      ],
+      "nodes": [
+        {
+          "id": "node_1",
+          "title": "初次会谈",
+          "date": "2026-06-12",
+          "description": "与当事人面谈，了解案件细节，收集证据材料",
+          "completed": true,
+          "createdAt": "2026-06-10T10:00:00Z"
+        },
+        {
+          "id": "node_2",
+          "title": "提交立案材料",
+          "date": "2026-06-25",
+          "description": "准备起诉状及证据清单，向法院提交立案",
+          "completed": false,
+          "createdAt": "2026-06-10T10:00:00Z"
+        },
+        {
+          "id": "node_3",
+          "title": "开庭审理",
+          "date": "2026-07-20",
+          "description": "法院一审开庭",
+          "completed": false,
+          "createdAt": "2026-06-10T10:00:00Z"
+        }
+      ],
+      "consultationRecords": [
+        {
+          "id": "rec_1",
+          "caseId": "case_1",
+          "content": "当事人陈女士因与丈夫感情破裂提出离婚，双方在房产分割及子女抚养权问题上存在较大争议。初步建议收集共同财产证据，评估子女抚养条件。",
+          "createdAt": "2026-06-12T17:00:00Z"
+        }
+      ],
+      "createdAt": "2026-06-10T12:00:00Z",
+      "updatedAt": "2026-06-15T09:00:00Z"
+    },
+    {
+      "id": "case_2",
+      "lawyerId": "u_lawyer_3",
+      "clientId": "u_client_2",
+      "title": "劳动争议-违法解除劳动合同",
+      "description": "刘先生被公司无故辞退，要求支付经济赔偿金及未发工资。",
+      "status": "consulting",
+      "totalFee": 0,
+      "paymentStatus": "unpaid",
+      "paymentRecords": [],
+      "materials": [],
+      "nodes": [],
+      "consultationRecords": [],
+      "createdAt": "2026-06-16T14:00:00Z",
+      "updatedAt": "2026-06-16T14:00:00Z"
+    }
+  ]
+}

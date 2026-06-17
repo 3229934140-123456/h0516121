@@ -1,0 +1,104 @@
+import type {
+  User,
+  LawyerProfile,
+  ClientProfile,
+  Appointment,
+  LegalCase,
+  LoginRequest,
+  RegisterRequest,
+  AuthResponse,
+} from '../../shared/types';
+
+const BASE_URL = '/api';
+
+function getToken(): string | null {
+  return localStorage.getItem('token');
+}
+
+export async function request<T>(
+  path: string,
+  options: RequestInit = {}
+): Promise<T> {
+  const headers: Record<string, string> = {
+    ...(options.headers as Record<string, string> | undefined),
+  };
+  const token = getToken();
+  if (token) {
+    headers['Authorization'] = `Bearer ${token}`;
+  }
+  if (!(options.body instanceof FormData) && !headers['Content-Type']) {
+    headers['Content-Type'] = 'application/json';
+  }
+
+  const res = await fetch(`${BASE_URL}${path}`, { ...options, headers });
+  const text = await res.text();
+  let data: any;
+  try {
+    data = text ? JSON.parse(text) : {};
+  } catch {
+    data = text;
+  }
+  if (!res.ok) {
+    throw new Error(data?.error || `请求失败 (${res.status})`);
+  }
+  return data as T;
+}
+
+export const authApi = {
+  login: (data: LoginRequest) => request<AuthResponse>('/auth/login', { method: 'POST', body: JSON.stringify(data) }),
+  register: (data: RegisterRequest) => request<AuthResponse>('/auth/register', { method: 'POST', body: JSON.stringify(data) }),
+  me: () => request<{ user: User; profile?: LawyerProfile | ClientProfile }>('/auth/me'),
+};
+
+export const lawyerApi = {
+  list: (params?: { area?: string; region?: string; feeType?: string }) => {
+    const qs = params ? '?' + new URLSearchParams(params as any).toString() : '';
+    return request<Array<{ user: User; profile: LawyerProfile }>>(`/lawyers${qs}`);
+  },
+  get: (id: string) => request<{ user: User; profile: LawyerProfile }>(`/lawyers/${id}`),
+  updateProfile: (data: Partial<LawyerProfile>) =>
+    request<LawyerProfile>('/lawyers/profile', { method: 'PUT', body: JSON.stringify(data) }),
+  verify: (licenseImage: string) =>
+    request<LawyerProfile>('/lawyers/verify', { method: 'POST', body: JSON.stringify({ licenseImage }) }),
+};
+
+export const appointmentApi = {
+  list: () => request<Appointment[]>('/appointments'),
+  get: (id: string) => request<Appointment>(`/appointments/${id}`),
+  create: (data: Partial<Appointment>) =>
+    request<Appointment>('/appointments', { method: 'POST', body: JSON.stringify(data) }),
+  update: (id: string, data: Partial<Appointment>) =>
+    request<Appointment>(`/appointments/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
+};
+
+export const caseApi = {
+  list: () => request<LegalCase[]>('/cases'),
+  history: () => request<{ appointments: Appointment[]; cases: LegalCase[] }>('/cases/history'),
+  get: (id: string) => request<LegalCase>(`/cases/${id}`),
+  create: (data: Partial<LegalCase>) =>
+    request<LegalCase>('/cases', { method: 'POST', body: JSON.stringify(data) }),
+  update: (id: string, data: Partial<LegalCase>) =>
+    request<LegalCase>(`/cases/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
+  accept: (id: string) => request<LegalCase>(`/cases/${id}/accept`, { method: 'PUT' }),
+  addNode: (id: string, data: { title: string; date?: string; description?: string }) =>
+    request<LegalCase>(`/cases/${id}/nodes`, { method: 'POST', body: JSON.stringify(data) }),
+  updateNode: (caseId: string, nodeId: string, data: any) =>
+    request<LegalCase>(`/cases/${caseId}/nodes/${nodeId}`, { method: 'PUT', body: JSON.stringify(data) }),
+  addPayment: (id: string, data: { amount: number; paidAt?: string; remark?: string }) =>
+    request<LegalCase>(`/cases/${id}/payments`, { method: 'POST', body: JSON.stringify(data) }),
+  updatePayment: (id: string, data: { totalFee?: number; paymentStatus?: string }) =>
+    request<LegalCase>(`/cases/${id}/payment`, { method: 'PUT', body: JSON.stringify(data) }),
+  addRecord: (id: string, data: { content: string }) =>
+    request<LegalCase>(`/cases/${id}/records`, { method: 'POST', body: JSON.stringify(data) }),
+};
+
+export const uploadApi = {
+  file: async (file: File) => {
+    const form = new FormData();
+    form.append('file', file);
+    return request<{ url: string; name: string; filename: string }>('/upload', {
+      method: 'POST',
+      body: form,
+    });
+  },
+};

@@ -1,0 +1,507 @@
+import fs from 'fs';
+import path from 'path';
+import { fileURLToPath } from 'url';
+import { v4 as uuidv4 } from 'uuid';
+import { DEMO_PASSWORD_HASH } from './utils/password.js';
+import type {
+  UserWithPassword,
+  LawyerProfile,
+  ClientProfile,
+  Appointment,
+  LegalCase,
+  PracticeArea,
+  FeeType,
+  CaseNode,
+  PaymentRecord,
+  CaseFile,
+  ConsultationRecord,
+} from '../../shared/types.js';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const DATA_DIR = path.resolve(__dirname, '../../data');
+const DB_FILE = path.join(DATA_DIR, 'db.json');
+
+interface Database {
+  users: UserWithPassword[];
+  lawyerProfiles: LawyerProfile[];
+  clientProfiles: ClientProfile[];
+  appointments: Appointment[];
+  legalCases: LegalCase[];
+}
+
+let db: Database;
+
+function ensureDirOnly() {
+  if (!fs.existsSync(DATA_DIR)) {
+    fs.mkdirSync(DATA_DIR, { recursive: true });
+  }
+}
+
+function ensureDataDir() {
+  ensureDirOnly();
+  if (!fs.existsSync(DB_FILE)) {
+    seedDatabase();
+  }
+}
+
+function loadDatabase() {
+  ensureDataDir();
+  const raw = fs.readFileSync(DB_FILE, 'utf-8');
+  db = JSON.parse(raw);
+}
+
+function saveDatabase() {
+  ensureDirOnly();
+  fs.writeFileSync(DB_FILE, JSON.stringify(db, null, 2), 'utf-8');
+}
+
+function seedDatabase() {
+  const users: UserWithPassword[] = [
+    {
+      id: 'u_lawyer_1',
+      role: 'lawyer',
+      name: '张明远',
+      phone: '13800000001',
+      email: 'zhang@law.com',
+      passwordHash: DEMO_PASSWORD_HASH,
+      createdAt: '2025-01-15T09:00:00Z',
+    },
+    {
+      id: 'u_lawyer_2',
+      role: 'lawyer',
+      name: '李思琪',
+      phone: '13800000002',
+      email: 'li@law.com',
+      passwordHash: DEMO_PASSWORD_HASH,
+      createdAt: '2025-02-10T10:00:00Z',
+    },
+    {
+      id: 'u_lawyer_3',
+      role: 'lawyer',
+      name: '王建国',
+      phone: '13800000003',
+      email: 'wang@law.com',
+      passwordHash: DEMO_PASSWORD_HASH,
+      createdAt: '2025-03-05T11:00:00Z',
+    },
+    {
+      id: 'u_client_1',
+      role: 'client',
+      name: '陈女士',
+      phone: '13900000001',
+      email: 'chen@email.com',
+      passwordHash: DEMO_PASSWORD_HASH,
+      createdAt: '2025-04-01T14:00:00Z',
+    },
+    {
+      id: 'u_client_2',
+      role: 'client',
+      name: '刘先生',
+      phone: '13900000002',
+      email: 'liu@email.com',
+      passwordHash: DEMO_PASSWORD_HASH,
+      createdAt: '2025-04-15T15:00:00Z',
+    },
+  ];
+
+  const lawyerProfiles: LawyerProfile[] = [
+    {
+      id: 'lp_1',
+      userId: 'u_lawyer_1',
+      firm: '北京市正义律师事务所',
+      practiceAreas: ['marriage', 'labor'] as PracticeArea[],
+      serviceRegions: ['北京', '天津'],
+      feeType: 'hourly' as FeeType,
+      feeAmount: 800,
+      bio: '执业12年，专注于婚姻家庭及劳动争议领域，处理过上千起案件，以专业细致的态度为当事人争取最大权益。',
+      verified: true,
+      rating: 4.9,
+      yearsOfExperience: 12,
+      licenseImage: '',
+    },
+    {
+      id: 'lp_2',
+      userId: 'u_lawyer_2',
+      firm: '上海恒信律师事务所',
+      practiceAreas: ['commercial', 'criminal'] as PracticeArea[],
+      serviceRegions: ['上海', '杭州', '南京'],
+      feeType: 'fixed' as FeeType,
+      feeAmount: 5000,
+      bio: '法学博士，曾任职于知名企业法务部，精通商业合同谈判与刑事辩护，善于处理复杂疑难案件。',
+      verified: true,
+      rating: 4.8,
+      yearsOfExperience: 8,
+      licenseImage: '',
+    },
+    {
+      id: 'lp_3',
+      userId: 'u_lawyer_3',
+      firm: '广州公明律师事务所',
+      practiceAreas: ['commercial', 'labor', 'other'] as PracticeArea[],
+      serviceRegions: ['广州', '深圳'],
+      feeType: 'hourly' as FeeType,
+      feeAmount: 600,
+      bio: '资深律师，20年执业经验，擅长商业纠纷、劳资争议及各类民事案件，办案严谨务实。',
+      verified: true,
+      rating: 5.0,
+      yearsOfExperience: 20,
+      licenseImage: '',
+    },
+  ];
+
+  const clientProfiles: ClientProfile[] = [
+    { id: 'cp_1', userId: 'u_client_1' },
+    { id: 'cp_2', userId: 'u_client_2' },
+  ];
+
+  const appointments: Appointment[] = [
+    {
+      id: 'apt_1',
+      lawyerId: 'u_lawyer_1',
+      clientId: 'u_client_1',
+      appointmentTime: '2026-06-20T10:00:00Z',
+      duration: 60,
+      isFree: false,
+      fee: 800,
+      caseSummary: '离婚财产分割咨询，涉及房产和子女抚养权问题',
+      materials: [],
+      status: 'confirmed',
+      createdAt: '2026-06-10T08:00:00Z',
+    },
+    {
+      id: 'apt_2',
+      lawyerId: 'u_lawyer_2',
+      clientId: 'u_client_2',
+      appointmentTime: '2026-06-22T14:00:00Z',
+      duration: 90,
+      isFree: false,
+      fee: 5000,
+      caseSummary: '公司合同纠纷，对方拖欠货款200万',
+      materials: [],
+      status: 'pending',
+      createdAt: '2026-06-15T09:30:00Z',
+    },
+    {
+      id: 'apt_3',
+      lawyerId: 'u_lawyer_1',
+      clientId: 'u_client_2',
+      appointmentTime: '2026-06-10T15:00:00Z',
+      duration: 60,
+      isFree: true,
+      fee: 0,
+      caseSummary: '劳动纠纷免费咨询，公司无故辞退',
+      materials: [],
+      status: 'completed',
+      createdAt: '2026-06-05T11:00:00Z',
+    },
+  ];
+
+  const nodes: CaseNode[] = [
+    {
+      id: 'node_1',
+      title: '初次会谈',
+      date: '2026-06-12',
+      description: '与当事人面谈，了解案件细节，收集证据材料',
+      completed: true,
+      createdAt: '2026-06-10T10:00:00Z',
+    },
+    {
+      id: 'node_2',
+      title: '提交立案材料',
+      date: '2026-06-25',
+      description: '准备起诉状及证据清单，向法院提交立案',
+      completed: false,
+      createdAt: '2026-06-10T10:00:00Z',
+    },
+    {
+      id: 'node_3',
+      title: '开庭审理',
+      date: '2026-07-20',
+      description: '法院一审开庭',
+      completed: false,
+      createdAt: '2026-06-10T10:00:00Z',
+    },
+  ];
+
+  const paymentRecords: PaymentRecord[] = [
+    {
+      id: 'pay_1',
+      amount: 10000,
+      paidAt: '2026-06-12',
+      remark: '首期律师费',
+    },
+  ];
+
+  const consultationRecords: ConsultationRecord[] = [
+    {
+      id: 'rec_1',
+      caseId: 'case_1',
+      content: '当事人陈女士因与丈夫感情破裂提出离婚，双方在房产分割及子女抚养权问题上存在较大争议。初步建议收集共同财产证据，评估子女抚养条件。',
+      createdAt: '2026-06-12T17:00:00Z',
+    },
+  ];
+
+  const materials: CaseFile[] = [
+    {
+      id: 'file_1',
+      name: '结婚证复印件.pdf',
+      url: '/uploads/placeholder.pdf',
+      uploadedAt: '2026-06-11T10:00:00Z',
+    },
+    {
+      id: 'file_2',
+      name: '房产证照片.jpg',
+      url: '/uploads/placeholder.jpg',
+      uploadedAt: '2026-06-11T10:05:00Z',
+    },
+  ];
+
+  const legalCases: LegalCase[] = [
+    {
+      id: 'case_1',
+      lawyerId: 'u_lawyer_1',
+      clientId: 'u_client_1',
+      appointmentId: 'apt_3',
+      title: '离婚财产分割与抚养权纠纷',
+      description: '陈女士离婚案，涉及北京朝阳区一套房产及8岁子女抚养权。',
+      status: 'in_progress',
+      totalFee: 30000,
+      paymentStatus: 'partial',
+      paymentRecords,
+      materials,
+      nodes,
+      consultationRecords,
+      createdAt: '2026-06-10T12:00:00Z',
+      updatedAt: '2026-06-15T09:00:00Z',
+    },
+    {
+      id: 'case_2',
+      lawyerId: 'u_lawyer_3',
+      clientId: 'u_client_2',
+      title: '劳动争议-违法解除劳动合同',
+      description: '刘先生被公司无故辞退，要求支付经济赔偿金及未发工资。',
+      status: 'consulting',
+      totalFee: 0,
+      paymentStatus: 'unpaid',
+      paymentRecords: [],
+      materials: [],
+      nodes: [],
+      consultationRecords: [],
+      createdAt: '2026-06-16T14:00:00Z',
+      updatedAt: '2026-06-16T14:00:00Z',
+    },
+  ];
+
+  db = { users, lawyerProfiles, clientProfiles, appointments, legalCases };
+  saveDatabase();
+}
+
+export function initDb() {
+  loadDatabase();
+}
+
+export function getAllUsers(): UserWithPassword[] {
+  return db.users;
+}
+
+export function findUserByPhone(phone: string): UserWithPassword | undefined {
+  return db.users.find((u) => u.phone === phone);
+}
+
+export function findUserById(id: string): UserWithPassword | undefined {
+  return db.users.find((u) => u.id === id);
+}
+
+export function createUser(user: UserWithPassword): UserWithPassword {
+  db.users.push(user);
+  saveDatabase();
+  return user;
+}
+
+export function getLawyerProfileByUserId(userId: string): LawyerProfile | undefined {
+  return db.lawyerProfiles.find((p) => p.userId === userId);
+}
+
+export function getLawyerProfileById(id: string): LawyerProfile | undefined {
+  return db.lawyerProfiles.find((p) => p.id === id);
+}
+
+export function createLawyerProfile(profile: LawyerProfile): LawyerProfile {
+  db.lawyerProfiles.push(profile);
+  saveDatabase();
+  return profile;
+}
+
+export function updateLawyerProfile(userId: string, updates: Partial<LawyerProfile>): LawyerProfile | undefined {
+  const idx = db.lawyerProfiles.findIndex((p) => p.userId === userId);
+  if (idx === -1) return undefined;
+  db.lawyerProfiles[idx] = { ...db.lawyerProfiles[idx], ...updates };
+  saveDatabase();
+  return db.lawyerProfiles[idx];
+}
+
+export function getClientProfileByUserId(userId: string): ClientProfile | undefined {
+  return db.clientProfiles.find((p) => p.userId === userId);
+}
+
+export function createClientProfile(profile: ClientProfile): ClientProfile {
+  db.clientProfiles.push(profile);
+  saveDatabase();
+  return profile;
+}
+
+export function getAllLawyers(filters?: { area?: string; region?: string; feeType?: string }): Array<{ user: UserWithPassword; profile: LawyerProfile }> {
+  return db.lawyerProfiles
+    .filter((p) => {
+      if (filters?.area && filters.area !== 'all' && !p.practiceAreas.includes(filters.area as PracticeArea)) return false;
+      if (filters?.region && filters.region !== 'all' && !p.serviceRegions.includes(filters.region)) return false;
+      if (filters?.feeType && filters.feeType !== 'all' && p.feeType !== filters.feeType) return false;
+      return true;
+    })
+    .map((profile) => {
+      const user = db.users.find((u) => u.id === profile.userId)!;
+      return { user, profile };
+    });
+}
+
+export function getLawyerWithProfile(userId: string): { user: UserWithPassword; profile: LawyerProfile } | undefined {
+  const profile = getLawyerProfileByUserId(userId);
+  if (!profile) return undefined;
+  const user = findUserById(userId);
+  if (!user) return undefined;
+  return { user, profile };
+}
+
+export function getAppointments(filters?: { lawyerId?: string; clientId?: string }): Appointment[] {
+  return db.appointments
+    .filter((a) => {
+      if (filters?.lawyerId && a.lawyerId !== filters.lawyerId) return false;
+      if (filters?.clientId && a.clientId !== filters.clientId) return false;
+      return true;
+    })
+    .map((a) => ({
+      ...a,
+      lawyerName: findUserById(a.lawyerId)?.name,
+      clientName: findUserById(a.clientId)?.name,
+    }))
+    .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+}
+
+export function getAppointmentById(id: string): Appointment | undefined {
+  const a = db.appointments.find((x) => x.id === id);
+  if (!a) return undefined;
+  return {
+    ...a,
+    lawyerName: findUserById(a.lawyerId)?.name,
+    clientName: findUserById(a.clientId)?.name,
+  };
+}
+
+export function createAppointment(appointment: Appointment): Appointment {
+  db.appointments.push(appointment);
+  saveDatabase();
+  return appointment;
+}
+
+export function updateAppointment(id: string, updates: Partial<Appointment>): Appointment | undefined {
+  const idx = db.appointments.findIndex((a) => a.id === id);
+  if (idx === -1) return undefined;
+  db.appointments[idx] = { ...db.appointments[idx], ...updates };
+  saveDatabase();
+  return getAppointmentById(id);
+}
+
+export function getCases(filters?: { lawyerId?: string; clientId?: string }): LegalCase[] {
+  return db.legalCases
+    .filter((c) => {
+      if (filters?.lawyerId && c.lawyerId !== filters.lawyerId) return false;
+      if (filters?.clientId && c.clientId !== filters.clientId) return false;
+      return true;
+    })
+    .map((c) => ({
+      ...c,
+      lawyerName: findUserById(c.lawyerId)?.name,
+      clientName: findUserById(c.clientId)?.name,
+    }))
+    .sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());
+}
+
+export function getCaseById(id: string): LegalCase | undefined {
+  const c = db.legalCases.find((x) => x.id === id);
+  if (!c) return undefined;
+  return {
+    ...c,
+    lawyerName: findUserById(c.lawyerId)?.name,
+    clientName: findUserById(c.clientId)?.name,
+  };
+}
+
+export function createCase(c: LegalCase): LegalCase {
+  db.legalCases.push(c);
+  saveDatabase();
+  return c;
+}
+
+export function updateCase(id: string, updates: Partial<LegalCase>): LegalCase | undefined {
+  const idx = db.legalCases.findIndex((c) => c.id === id);
+  if (idx === -1) return undefined;
+  db.legalCases[idx] = { ...db.legalCases[idx], ...updates, updatedAt: new Date().toISOString() };
+  saveDatabase();
+  return getCaseById(id);
+}
+
+export function addCaseNode(caseId: string, node: CaseNode): LegalCase | undefined {
+  const c = db.legalCases.find((x) => x.id === caseId);
+  if (!c) return undefined;
+  c.nodes.push(node);
+  c.updatedAt = new Date().toISOString();
+  saveDatabase();
+  return getCaseById(caseId);
+}
+
+export function updateCaseNode(caseId: string, nodeId: string, updates: Partial<CaseNode>): LegalCase | undefined {
+  const c = db.legalCases.find((x) => x.id === caseId);
+  if (!c) return undefined;
+  const idx = c.nodes.findIndex((n) => n.id === nodeId);
+  if (idx === -1) return undefined;
+  c.nodes[idx] = { ...c.nodes[idx], ...updates };
+  c.updatedAt = new Date().toISOString();
+  saveDatabase();
+  return getCaseById(caseId);
+}
+
+export function addPaymentRecord(caseId: string, record: PaymentRecord): LegalCase | undefined {
+  const c = db.legalCases.find((x) => x.id === caseId);
+  if (!c) return undefined;
+  c.paymentRecords.push(record);
+  const totalPaid = c.paymentRecords.reduce((s, r) => s + r.amount, 0);
+  if (totalPaid === 0) c.paymentStatus = 'unpaid';
+  else if (totalPaid >= c.totalFee) c.paymentStatus = 'paid';
+  else c.paymentStatus = 'partial';
+  c.updatedAt = new Date().toISOString();
+  saveDatabase();
+  return getCaseById(caseId);
+}
+
+export function addConsultationRecord(caseId: string, record: ConsultationRecord): LegalCase | undefined {
+  const c = db.legalCases.find((x) => x.id === caseId);
+  if (!c) return undefined;
+  c.consultationRecords.push(record);
+  c.updatedAt = new Date().toISOString();
+  saveDatabase();
+  return getCaseById(caseId);
+}
+
+export function addCaseFile(caseId: string, file: CaseFile): LegalCase | undefined {
+  const c = db.legalCases.find((x) => x.id === caseId);
+  if (!c) return undefined;
+  c.materials.push(file);
+  c.updatedAt = new Date().toISOString();
+  saveDatabase();
+  return getCaseById(caseId);
+}
+
+export function newId(prefix = ''): string {
+  return prefix ? `${prefix}_${uuidv4().slice(0, 8)}` : uuidv4();
+}

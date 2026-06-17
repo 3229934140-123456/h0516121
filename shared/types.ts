@@ -1,0 +1,175 @@
+export type UserRole = 'lawyer' | 'client' | 'admin';
+
+export type PracticeArea = 'marriage' | 'labor' | 'commercial' | 'criminal' | 'other';
+
+export type FeeType = 'hourly' | 'fixed';
+
+export type AppointmentStatus = 'pending' | 'confirmed' | 'completed' | 'cancelled';
+
+export type CaseStatus = 'consulting' | 'accepted' | 'in_progress' | 'closed';
+
+export type PaymentStatus = 'unpaid' | 'partial' | 'paid';
+
+export interface User {
+  id: string;
+  role: UserRole;
+  name: string;
+  phone: string;
+  email?: string;
+  avatar?: string;
+  createdAt: string;
+}
+
+export interface UserWithPassword extends User {
+  passwordHash: string;
+}
+
+export interface LawyerProfile {
+  id: string;
+  userId: string;
+  firm: string;
+  practiceAreas: PracticeArea[];
+  serviceRegions: string[];
+  feeType: FeeType;
+  feeAmount: number;
+  bio: string;
+  licenseImage?: string;
+  verified: boolean;
+  rating: number;
+  yearsOfExperience: number;
+}
+
+export interface ClientProfile {
+  id: string;
+  userId: string;
+}
+
+export interface LawyerWithProfile extends User {
+  profile: LawyerProfile;
+}
+
+export interface Appointment {
+  id: string;
+  lawyerId: string;
+  clientId: string;
+  appointmentTime: string;
+  duration: number;
+  isFree: boolean;
+  fee: number;
+  caseSummary: string;
+  materials: string[];
+  status: AppointmentStatus;
+  createdAt: string;
+  lawyerName?: string;
+  clientName?: string;
+}
+
+export interface CaseFile {
+  id: string;
+  name: string;
+  url: string;
+  uploadedAt: string;
+}
+
+export interface CaseNode {
+  id: string;
+  title: string;
+  date?: string;
+  description?: string;
+  completed: boolean;
+  createdAt: string;
+}
+
+export interface PaymentRecord {
+  id: string;
+  amount: number;
+  paidAt?: string;
+  remark?: string;
+}
+
+export interface ConsultationRecord {
+  id: string;
+  caseId: string;
+  content: string;
+  createdAt: string;
+}
+
+export interface LegalCase {
+  id: string;
+  lawyerId: string;
+  clientId: string;
+  appointmentId?: string;
+  title: string;
+  description: string;
+  status: CaseStatus;
+  totalFee: number;
+  paymentStatus: PaymentStatus;
+  paymentRecords: PaymentRecord[];
+  materials: CaseFile[];
+  nodes: CaseNode[];
+  consultationRecords: ConsultationRecord[];
+  createdAt: string;
+  updatedAt: string;
+  lawyerName?: string;
+  clientName?: string;
+}
+
+export interface LoginRequest {
+  phone: string;
+  password: string;
+}
+
+export interface RegisterRequest {
+  role: UserRole;
+  name: string;
+  phone: string;
+  email?: string;
+  password: string;
+  firm?: string;
+  practiceAreas?: PracticeArea[];
+  serviceRegions?: string[];
+  feeType?: FeeType;
+  feeAmount?: number;
+  bio?: string;
+}
+
+export interface AuthResponse {
+  token: string;
+  user: User;
+  profile?: LawyerProfile | ClientProfile;
+}
+
+export const PRACTICE_AREA_LABELS: Record<PracticeArea, string> = {
+  marriage: '婚姻家庭',
+  labor: '劳动纠纷',
+  commercial: '商业合同',
+  criminal: '刑事辩护',
+  other: '其他',
+};
+
+export const FEE_TYPE_LABELS: Record<FeeType, string> = {
+  hourly: '按小时收费',
+  fixed: '固定费用',
+};
+
+export const APPOINTMENT_STATUS_LABELS: Record<AppointmentStatus, string> = {
+  pending: '待确认',
+  confirmed: '已确认',
+  completed: '已完成',
+  cancelled: '已取消',
+};
+
+export const CASE_STATUS_LABELS: Record<CaseStatus, string> = {
+  consulting: '咨询中',
+  accepted: '已受理',
+  in_progress: '跟进中',
+  closed: '已结案',
+};
+
+export const PAYMENT_STATUS_LABELS: Record<PaymentStatus, string> = {
+  unpaid: '待收款',
+  partial: '部分收款',
+  paid: '已收齐',
+};
+
+export const CITIES = ['北京', '上海', '广州', '深圳', '杭州', '南京', '成都', '武汉', '西安', '重庆'];
